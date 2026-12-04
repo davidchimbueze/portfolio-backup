@@ -38,7 +38,22 @@ export async function fetchPublicManifest(): Promise<PublicSiteManifestDTO> {
     if (!res.ok) {
       return EMPTY_MANIFEST;
     }
-    return (await res.json()) as PublicSiteManifestDTO;
+    const raw = (await res.json()) as Partial<PublicSiteManifestDTO> | null;
+    if (!raw || typeof raw !== 'object') {
+      return EMPTY_MANIFEST;
+    }
+    return {
+      generatedAt: raw.generatedAt ?? EMPTY_MANIFEST.generatedAt,
+      site: {
+        ...EMPTY_MANIFEST.site,
+        ...(raw.site ?? {}),
+        skills: raw.site?.skills ?? [],
+        contactLinks: raw.site?.contactLinks ?? [],
+      },
+      projects: Array.isArray(raw.projects) ? raw.projects : [],
+      posts: Array.isArray(raw.posts) ? raw.posts : [],
+      recentActivity: Array.isArray(raw.recentActivity) ? raw.recentActivity : [],
+    };
   } catch {
     return EMPTY_MANIFEST;
   }
