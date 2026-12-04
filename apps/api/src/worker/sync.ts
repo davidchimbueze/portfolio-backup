@@ -1,0 +1,171 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { desc, eq } from 'drizzle-orm';
+import type { SyncTriggerSource } from '@portfolio/shared';
+import type { Database } from '../db/index.js';
+import { backupSnapshots, ownerAuth, projects } from '../db/schema.js';
+import type { GitHubAppClient } from '../lib/github.js';
+import type { StorageClient } from '../lib/s3.js';
+
+const execFileAsync = promisify(execFile);
+const DEFAULT_MAX_REPO_SIZE_BYTES = 524_288_000; // 500 MB
+const GIT_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
+
+export function redactToken(text: string, token: string): string {
+  if (!token) return text;
+  return text.split(token).join('[REDACTED]');
+}
+
+export class SyncWorker {
+  private readonly queue: Array<{ projectId: string; triggerSource: SyncTriggerSource }> = [];
+  private readonly queuedProjectIds = new Set<string>();
+  private running = false;
+  private readonly maxRepoSizeBytes: number;
+
+  constructor(
+    private readonly db: Database,
+    private readonly storage: StorageClient,
+    private readonly github: GitHubAppClient,
+    maxRepoSizeBytes?: number
+  ) {
+    this.maxRepoSizeBytes =
+      maxRepoSizeBytes ?? Number(process.env.MAX_REPO_SIZE_BYTES ?? DEFAULT_MAX_REPO_SIZE_BYTES);
+  }
+
+  public async recoverStaleOnStartup(): Promise<void> {
+    await this.db
+      .update(backupSnapshots)
+      .set({
+        status: 'failed',
+        errorMessage: 'Interrupted by container restart',
+      })
+      .where(eq(backupSnapshots.status, 'pending'));
+
+    const tmpEntries = await fs.readdir('/tmp').catch(() => []);
+    for (const entry of tmpEntries) {
+      if (entry.startsWith('sync-')) {
+        await fs.rm(path.join('/tmp', entry), { recursive: true, force: true });
+      }
+    }
+  }
+
+  public enqueue(projectId: string, triggerSource: SyncTriggerSource): void {
+    if (this.queuedProjectIds.has(projectId)) {
+      return;
+    }
+    this.queuedProjectIds.add(projectId);
+    this.queue.push({ projectId, triggerSource });
+    void this.drain();
+  }
+
+  private async drain(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    try {
+      while (this.queue.length > 0) {
+        const next = this.queue.shift()!;
+        this.queuedProjectIds.delete(next.projectId);
+        await this.processJob(next.projectId, next.triggerSource);
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+
+  public async processJob(projectId: string, triggerSource: SyncTriggerSource): Promise<void> {
+    const [project] = await this.db.select().from(projects).where(eq(projects.id, projectId));
+    if (!project) return;
+
+    const [snapshot] = await this.db
+      .insert(backupSnapshots)
+      .values({
+        projectId,
+        triggerSource,
+        status: 'pending',
+        branchRefs: {},
+      })
+      .returning();
+
+    const snapshotId = snapshot!.id;
+    const workDir = path.join('/tmp', `sync-${snapshotId}`);
+    let installationToken = '';
+
+    try {
+      const [owner] = await this.db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
+      if (!owner?.githubInstallationId) {
+        throw new Error('GitHub App installation ID is not configured');
+      }
+
+      const sizeKb = await this.github.getRepoSizeKb(owner.githubInstallationId, project.githubFullName);
+      if (sizeKb * 1024 > this.maxRepoSizeBytes) {
+        throw new Error(`Repository size (${sizeKb} KB) exceeds MAX_REPO_SIZE_BYTES`);
+      }
+
+      installationToken = await this.github.mintInstallationToken(owner.githubInstallationId);
+      const cloneUrl = `https://x-access-token:${installationToken}@github.com/${project.githubFullName}.git`;
+
+      await fs.mkdir(workDir, { recursive: true });
+      const repoDir = path.join(workDir, 'repo.git');
+      await execFileAsync('git', ['clone', '--bare', cloneUrl, repoDir], { timeout: GIT_TIMEOUT_MS });
+
+      const branchRefs: Record<string, string> = {};
+      const bundleArgs = ['bundle', 'create', path.join(workDir, 'repo.bundle')];
+      for (const branch of project.trackedBranches) {
+        const { stdout } = await execFileAsync('git', ['-C', repoDir, 'rev-parse', `refs/heads/${branch}`], {
+          timeout: 30_000,
+        });
+        branchRefs[branch] = stdout.trim();
+        bundleArgs.push(`refs/heads/${branch}`);
+      }
+
+      const bundlePath = path.join(workDir, 'repo.bundle');
+      await execFileAsync('git', ['-C', repoDir, ...bundleArgs], { timeout: GIT_TIMEOUT_MS });
+
+      const stat = await fs.stat(bundlePath);
+      const objectKey = `private-backups/${projectId}/${snapshotId}/repo.bundle`;
+      await this.storage.uploadFile(objectKey, bundlePath, 'application/octet-stream');
+
+      await this.db
+        .update(backupSnapshots)
+        .set({
+          branchRefs,
+          bundleObjectKey: objectKey,
+          sizeBytes: stat.size,
+          status: 'completed',
+        })
+        .where(eq(backupSnapshots.id, snapshotId));
+
+      await this.pruneRetention(projectId, project.retentionLimit);
+    } catch (err) {
+      const rawMessage = err instanceof Error ? err.message : String(err);
+      await this.db
+        .update(backupSnapshots)
+        .set({
+          status: 'failed',
+          errorMessage: redactToken(rawMessage, installationToken),
+        })
+        .where(eq(backupSnapshots.id, snapshotId));
+    } finally {
+      await fs.rm(workDir, { recursive: true, force: true });
+    }
+  }
+
+  private async pruneRetention(projectId: string, retentionLimit: number): Promise<void> {
+    const completed = await this.db
+      .select()
+      .from(backupSnapshots)
+      .where(eq(backupSnapshots.projectId, projectId))
+      .orderBy(desc(backupSnapshots.createdAt));
+
+    const completedOnly = completed.filter((s) => s.status === 'completed');
+    const toPrune = completedOnly.slice(retentionLimit);
+    for (const old of toPrune) {
+      if (old.bundleObjectKey) {
+        await this.storage.deleteObject(old.bundleObjectKey);
+      }
+      await this.db.delete(backupSnapshots).where(eq(backupSnapshots.id, old.id));
+    }
+  }
+}
