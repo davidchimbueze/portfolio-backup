@@ -1,8 +1,11 @@
 export type ProjectVisibility = 'private' | 'public';
-
 export type SnapshotStatus = 'pending' | 'completed' | 'failed';
-
 export type SyncTriggerSource = 'webhook' | 'poll' | 'manual';
+export type AvailabilityStatus = 'open' | 'limited' | 'unavailable';
+export type ProjectStatus = 'shipped' | 'in_progress' | 'archived';
+export type PublishState = 'draft' | 'published';
+export type SectionKind = 'problem' | 'approach' | 'architecture' | 'outcome' | 'custom';
+export type MediaRole = 'cover' | 'gallery' | 'architecture' | 'avatar' | 'resume' | 'og';
 
 export interface ContactLinkDTO {
   label: string;
@@ -12,10 +15,35 @@ export interface ContactLinkDTO {
 export interface SiteSettingsDTO {
   ownerName: string;
   headline: string;
+  tagline: string;
   bioMd: string;
+  location: string;
+  timezone: string;
+  availabilityStatus: AvailabilityStatus;
+  availabilityNote: string;
+  emailPublic: string;
+  bookingUrl: string;
   skills: string[];
   contactLinks: ContactLinkDTO[];
+  seoTitle: string;
+  seoDescription: string;
+  themeAccent: string;
   updatedAt: string;
+}
+
+export interface ProjectSectionDTO {
+  id: string;
+  kind: SectionKind;
+  title: string;
+  bodyMd: string;
+  sortOrder: number;
+}
+
+export interface ProjectMetricDTO {
+  id: string;
+  label: string;
+  value: string;
+  sortOrder: number;
 }
 
 export interface PublicMediaDTO {
@@ -23,27 +51,74 @@ export interface PublicMediaDTO {
   filename: string;
   mimeType: string;
   altText: string;
+  caption: string;
+  role: MediaRole;
   url: string;
   isPublicCover: boolean;
+}
+
+export interface PublicRepoFactsDTO {
+  languages: Record<string, number>;
+  stars: number;
+  forks: number;
+  license: string;
+  pushedAt: string;
 }
 
 export interface PublicProjectDTO {
   id: string;
   slug: string;
   title: string;
+  tagline: string;
   summary: string;
   contentMd: string;
+  category: string;
+  status: ProjectStatus;
+  role: string;
+  teamSize: string;
+  startedOn: string;
+  endedOn: string;
+  featured: boolean;
+  sortOrder: number;
   techStack: string[];
+  liveUrl: string | null;
+  demoVideoUrl: string | null;
+  docsUrl: string | null;
   repoUrl: string | null;
+  seoTitle: string;
+  seoDescription: string;
   coverMedia: PublicMediaDTO | null;
   media: PublicMediaDTO[];
+  sections: ProjectSectionDTO[];
+  metrics: ProjectMetricDTO[];
+  repoFacts: PublicRepoFactsDTO | null;
   updatedAt: string;
+}
+
+export interface PublicPostDTO {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  contentMd: string;
+  tags: string[];
+  publishedAt: string;
+  updatedAt: string;
+}
+
+export interface PublicActivityItemDTO {
+  projectSlug: string;
+  projectTitle: string;
+  branchRefs: Record<string, string>;
+  createdAt: string;
 }
 
 export interface PublicSiteManifestDTO {
   generatedAt: string;
   site: SiteSettingsDTO;
   projects: PublicProjectDTO[];
+  posts: PublicPostDTO[];
+  recentActivity: PublicActivityItemDTO[];
 }
 
 export interface MediaAssetDTO {
@@ -53,6 +128,9 @@ export interface MediaAssetDTO {
   mimeType: string;
   sizeBytes: number;
   altText: string;
+  caption: string;
+  role: MediaRole;
+  sortOrder: number;
   privateObjectKey: string;
   publicObjectKey: string | null;
   publicUrl: string | null;
@@ -72,13 +150,45 @@ export interface BackupSnapshotDTO {
   createdAt: string;
 }
 
+export interface RepoMetadataDTO {
+  description: string;
+  homepage: string;
+  topics: string[];
+  languages: Record<string, number>;
+  stars: number;
+  forks: number;
+  license: string;
+  isPrivate: boolean;
+  repoCreatedAt: string;
+  pushedAt: string;
+  detectedStack: string[];
+  fetchedAt: string;
+}
+
 export interface AdminProjectDTO {
   id: string;
   slug: string;
   title: string;
+  tagline: string;
   summary: string;
   contentMd: string;
+  category: string;
+  status: ProjectStatus;
+  role: string;
+  teamSize: string;
+  startedOn: string;
+  endedOn: string;
+  featured: boolean;
+  sortOrder: number;
   techStack: string[];
+  liveUrl: string;
+  demoVideoUrl: string;
+  docsUrl: string;
+  showRepoLink: boolean;
+  seoTitle: string;
+  seoDescription: string;
+  publishState: PublishState;
+  lockedFields: string[];
   visibility: ProjectVisibility;
   githubRepoId: number;
   githubFullName: string;
@@ -93,6 +203,22 @@ export interface AdminProjectDetailDTO {
   project: AdminProjectDTO;
   snapshots: BackupSnapshotDTO[];
   mediaAssets: MediaAssetDTO[];
+  sections: ProjectSectionDTO[];
+  metrics: ProjectMetricDTO[];
+  repoMetadata: RepoMetadataDTO | null;
+}
+
+export interface AdminPostDTO {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  contentMd: string;
+  tags: string[];
+  published: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface GitHubRepoDTO {

@@ -18,14 +18,14 @@ export function VisibilityToggle({ value, disabled, onChange }: VisibilityToggle
       aria-label={`Project visibility: ${value}`}
       disabled={disabled}
       onClick={() => onChange(isPublic ? 'private' : 'public')}
-      className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+      className={`inline-flex min-h-[38px] items-center gap-2 rounded border px-2.5 py-1 font-mono text-xs font-semibold transition-colors disabled:opacity-50 ${
         isPublic
-          ? 'border-emerald-700 bg-emerald-50 text-emerald-900'
-          : 'border-gray-300 bg-gray-100 text-gray-800'
+          ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+          : 'border-[#232834] bg-[#171b23] text-gray-300'
       }`}
     >
       <span
-        className={`h-2 w-2 rounded-full ${isPublic ? 'bg-emerald-600' : 'bg-gray-500'}`}
+        className={`h-2 w-2 rounded-full ${isPublic ? 'bg-emerald-400' : 'bg-gray-500'}`}
         aria-hidden="true"
       />
       {isPublic ? 'Public' : 'Private'}

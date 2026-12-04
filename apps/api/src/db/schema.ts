@@ -12,7 +12,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { ContactLinkDTO } from '@portfolio/shared';
+import type { ContactLinkDTO, PublicProjectDTO } from '@portfolio/shared';
 
 export const projectVisibilityEnum = pgEnum('project_visibility', ['private', 'public']);
 export const snapshotStatusEnum = pgEnum('snapshot_status', ['pending', 'completed', 'failed']);
@@ -38,9 +38,19 @@ export const siteSettings = pgTable(
     id: integer('id').primaryKey().default(1),
     ownerName: text('owner_name').notNull().default('Portfolio Owner'),
     headline: text('headline').notNull().default('Software Engineer'),
+    tagline: text('tagline').notNull().default(''),
     bioMd: text('bio_md').notNull().default(''),
+    location: text('location').notNull().default(''),
+    timezone: text('timezone').notNull().default(''),
+    availabilityStatus: text('availability_status').notNull().default('open'),
+    availabilityNote: text('availability_note').notNull().default(''),
+    emailPublic: text('email_public').notNull().default(''),
+    bookingUrl: text('booking_url').notNull().default(''),
     skills: text('skills').array().notNull().default(sql`'{}'::text[]`),
     contactLinks: jsonb('contact_links').$type<ContactLinkDTO[]>().notNull().default(sql`'[]'::jsonb`),
+    seoTitle: text('seo_title').notNull().default(''),
+    seoDescription: text('seo_description').notNull().default(''),
+    themeAccent: text('theme_accent').notNull().default('#10b981'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
@@ -52,9 +62,27 @@ export const projects = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     slug: text('slug').notNull().unique(),
     title: text('title').notNull(),
+    tagline: text('tagline').notNull().default(''),
     summary: text('summary').notNull().default(''),
     contentMd: text('content_md').notNull().default(''),
+    category: text('category').notNull().default('Engineering'),
+    status: text('status').notNull().default('shipped'),
+    role: text('role').notNull().default(''),
+    teamSize: text('team_size').notNull().default(''),
+    startedOn: text('started_on').notNull().default(''),
+    endedOn: text('ended_on').notNull().default(''),
+    featured: boolean('featured').notNull().default(false),
+    sortOrder: integer('sort_order').notNull().default(0),
     techStack: text('tech_stack').array().notNull().default(sql`'{}'::text[]`),
+    liveUrl: text('live_url').notNull().default(''),
+    demoVideoUrl: text('demo_video_url').notNull().default(''),
+    docsUrl: text('docs_url').notNull().default(''),
+    showRepoLink: boolean('show_repo_link').notNull().default(false),
+    seoTitle: text('seo_title').notNull().default(''),
+    seoDescription: text('seo_description').notNull().default(''),
+    publishState: text('publish_state').notNull().default('draft'),
+    publishedSnapshot: jsonb('published_snapshot').$type<PublicProjectDTO | null>(),
+    lockedFields: text('locked_fields').array().notNull().default(sql`'{}'::text[]`),
     visibility: projectVisibilityEnum('visibility').notNull().default('private'),
     githubRepoId: bigint('github_repo_id', { mode: 'number' }).notNull().unique(),
     githubFullName: text('github_full_name').notNull(),
@@ -64,6 +92,71 @@ export const projects = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('projects_visibility_idx').on(table.visibility)]
+);
+
+export const projectSections = pgTable(
+  'project_sections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull().default('custom'),
+    title: text('title').notNull(),
+    bodyMd: text('body_md').notNull().default(''),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (table) => [index('project_sections_project_idx').on(table.projectId, table.sortOrder)]
+);
+
+export const projectMetrics = pgTable(
+  'project_metrics',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    value: text('value').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (table) => [index('project_metrics_project_idx').on(table.projectId, table.sortOrder)]
+);
+
+export const repoMetadata = pgTable('repo_metadata', {
+  projectId: uuid('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  description: text('description').notNull().default(''),
+  homepage: text('homepage').notNull().default(''),
+  topics: text('topics').array().notNull().default(sql`'{}'::text[]`),
+  languages: jsonb('languages').$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
+  stars: integer('stars').notNull().default(0),
+  forks: integer('forks').notNull().default(0),
+  license: text('license').notNull().default(''),
+  isPrivate: boolean('is_private').notNull().default(true),
+  repoCreatedAt: text('repo_created_at').notNull().default(''),
+  pushedAt: text('pushed_at').notNull().default(''),
+  readmeMd: text('readme_md').notNull().default(''),
+  detectedStack: text('detected_stack').array().notNull().default(sql`'{}'::text[]`),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const posts = pgTable(
+  'posts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    slug: text('slug').notNull().unique(),
+    title: text('title').notNull(),
+    summary: text('summary').notNull().default(''),
+    contentMd: text('content_md').notNull().default(''),
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+    published: boolean('published').notNull().default(false),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('posts_published_idx').on(table.published, table.publishedAt)]
 );
 
 export const backupSnapshots = pgTable(
@@ -84,6 +177,21 @@ export const backupSnapshots = pgTable(
   (table) => [index('backup_snapshots_project_created_idx').on(table.projectId, table.createdAt)]
 );
 
+export const snapshotRefs = pgTable(
+  'snapshot_refs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    snapshotId: uuid('snapshot_id')
+      .notNull()
+      .references(() => backupSnapshots.id, { onDelete: 'cascade' }),
+    refName: text('ref_name').notNull(),
+    refType: text('ref_type').notNull().default('branch'),
+    commitSha: text('commit_sha').notNull(),
+    status: text('status').notNull().default('ok'),
+  },
+  (table) => [index('snapshot_refs_snapshot_idx').on(table.snapshotId)]
+);
+
 export const mediaAssets = pgTable(
   'media_assets',
   {
@@ -95,6 +203,9 @@ export const mediaAssets = pgTable(
     mimeType: text('mime_type').notNull(),
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
     altText: text('alt_text').notNull().default(''),
+    caption: text('caption').notNull().default(''),
+    role: text('role').notNull().default('gallery'),
+    sortOrder: integer('sort_order').notNull().default(0),
     privateObjectKey: text('private_object_key').notNull(),
     publicObjectKey: text('public_object_key'),
     isPublicCover: boolean('is_public_cover').notNull().default(false),

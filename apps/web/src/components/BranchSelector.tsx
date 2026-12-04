@@ -13,7 +13,7 @@ export function BranchSelector({
 }: BranchSelectorProps) {
   const toggleBranch = (branch: string) => {
     if (selectedBranches.includes(branch)) {
-      if (selectedBranches.length === 1) return; // Require at least 1 tracked branch
+      if (selectedBranches.length === 1) return;
       onChange(selectedBranches.filter((b) => b !== branch));
     } else {
       onChange([...selectedBranches, branch]);
@@ -27,17 +27,17 @@ export function BranchSelector({
         return (
           <label
             key={branch}
-            className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${
+            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded border px-3 py-1.5 font-mono text-xs ${
               checked
-                ? 'border-blue-700 bg-blue-50 text-blue-900'
-                : 'border-gray-300 bg-white text-gray-700'
+                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                : 'border-[#232834] bg-[#090b0e] text-gray-400'
             }`}
           >
             <input
               type="checkbox"
               checked={checked}
               onChange={() => toggleBranch(branch)}
-              className="h-4 w-4"
+              className="h-4 w-4 accent-emerald-500"
             />
             <span>{branch}</span>
           </label>

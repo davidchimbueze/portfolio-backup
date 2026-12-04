@@ -12,6 +12,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
+  const postEntries: MetadataRoute.Sitemap = manifest.posts.map((post) => ({
+    url: `${baseUrl}/writing/${post.slug}`,
+    lastModified: new Date(post.updatedAt),
+    changeFrequency: 'monthly',
+    priority: 0.7,
+  }));
+
   return [
     {
       url: baseUrl,
@@ -19,6 +26,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 1,
     },
+    {
+      url: `${baseUrl}/writing`,
+      lastModified: new Date(manifest.site.updatedAt),
+      changeFrequency: 'weekly',
+      priority: 0.7,
+    },
     ...projectEntries,
+    ...postEntries,
   ];
 }

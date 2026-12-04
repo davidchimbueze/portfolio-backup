@@ -5,7 +5,8 @@ import { promisify } from 'node:util';
 import { desc, eq } from 'drizzle-orm';
 import type { SyncTriggerSource } from '@portfolio/shared';
 import type { Database } from '../db/index.js';
-import { backupSnapshots, ownerAuth, projects } from '../db/schema.js';
+import { backupSnapshots, ownerAuth, projects, snapshotRefs } from '../db/schema.js';
+import { sendBackupFailureAlert } from '../lib/alerts.js';
 import type { GitHubAppClient } from '../lib/github.js';
 import type { StorageClient } from '../lib/s3.js';
 
@@ -108,24 +109,71 @@ export class SyncWorker {
 
       await fs.mkdir(workDir, { recursive: true });
       const repoDir = path.join(workDir, 'repo.git');
-      await execFileAsync('git', ['clone', '--bare', cloneUrl, repoDir], { timeout: GIT_TIMEOUT_MS });
+      await execFileAsync('git', ['init', '--bare', repoDir], { timeout: 30_000 });
 
+      // Fetch only tracked branches to avoid wasting /tmp and bandwidth on untracked refs
       const branchRefs: Record<string, string> = {};
-      const bundleArgs = ['bundle', 'create', path.join(workDir, 'repo.bundle')];
+      const validRefs: string[] = [];
+      const missingBranches: string[] = [];
+
       for (const branch of project.trackedBranches) {
-        const { stdout } = await execFileAsync('git', ['-C', repoDir, 'rev-parse', `refs/heads/${branch}`], {
-          timeout: 30_000,
-        });
-        branchRefs[branch] = stdout.trim();
-        bundleArgs.push(`refs/heads/${branch}`);
+        try {
+          await execFileAsync(
+            'git',
+            ['-C', repoDir, 'fetch', '--no-tags', cloneUrl, `+refs/heads/${branch}:refs/heads/${branch}`],
+            { timeout: GIT_TIMEOUT_MS }
+          );
+          const { stdout } = await execFileAsync(
+            'git',
+            ['-C', repoDir, 'rev-parse', `refs/heads/${branch}`],
+            { timeout: 30_000 }
+          );
+          const sha = stdout.trim();
+          branchRefs[branch] = sha;
+          validRefs.push(`refs/heads/${branch}`);
+        } catch {
+          missingBranches.push(branch);
+        }
+      }
+
+      if (validRefs.length === 0) {
+        throw new Error(`None of the tracked branches exist on remote: ${project.trackedBranches.join(', ')}`);
       }
 
       const bundlePath = path.join(workDir, 'repo.bundle');
-      await execFileAsync('git', ['-C', repoDir, ...bundleArgs], { timeout: GIT_TIMEOUT_MS });
+      await execFileAsync('git', ['-C', repoDir, 'bundle', 'create', bundlePath, ...validRefs], {
+        timeout: GIT_TIMEOUT_MS,
+      });
+
+      // Integrity verification before uploading
+      await execFileAsync('git', ['-C', repoDir, 'bundle', 'verify', bundlePath], {
+        timeout: 60_000,
+      });
 
       const stat = await fs.stat(bundlePath);
       const objectKey = `private-backups/${projectId}/${snapshotId}/repo.bundle`;
       await this.storage.uploadFile(objectKey, bundlePath, 'application/octet-stream');
+
+      // Record per-branch snapshot_refs
+      const refRows = [
+        ...Object.entries(branchRefs).map(([refName, commitSha]) => ({
+          snapshotId,
+          refName,
+          refType: 'branch',
+          commitSha,
+          status: 'ok',
+        })),
+        ...missingBranches.map((refName) => ({
+          snapshotId,
+          refName,
+          refType: 'branch',
+          commitSha: 'missing',
+          status: 'missing',
+        })),
+      ];
+      if (refRows.length > 0) {
+        await this.db.insert(snapshotRefs).values(refRows);
+      }
 
       await this.db
         .update(backupSnapshots)
@@ -134,34 +182,51 @@ export class SyncWorker {
           bundleObjectKey: objectKey,
           sizeBytes: stat.size,
           status: 'completed',
+          errorMessage: missingBranches.length > 0 ? `Missing remote branches: ${missingBranches.join(', ')}` : null,
         })
         .where(eq(backupSnapshots.id, snapshotId));
 
       await this.pruneRetention(projectId, project.retentionLimit);
     } catch (err) {
       const rawMessage = err instanceof Error ? err.message : String(err);
+      const safeMessage = redactToken(rawMessage, installationToken);
       await this.db
         .update(backupSnapshots)
         .set({
           status: 'failed',
-          errorMessage: redactToken(rawMessage, installationToken),
+          errorMessage: safeMessage,
         })
         .where(eq(backupSnapshots.id, snapshotId));
+      await sendBackupFailureAlert(project.githubFullName, safeMessage);
     } finally {
       await fs.rm(workDir, { recursive: true, force: true });
     }
   }
 
+  /** Protects the latest snapshot covering each branch so active branches never prune quiet ones. */
   private async pruneRetention(projectId: string, retentionLimit: number): Promise<void> {
-    const completed = await this.db
+    const all = await this.db
       .select()
       .from(backupSnapshots)
       .where(eq(backupSnapshots.projectId, projectId))
       .orderBy(desc(backupSnapshots.createdAt));
 
-    const completedOnly = completed.filter((s) => s.status === 'completed');
-    const toPrune = completedOnly.slice(retentionLimit);
-    for (const old of toPrune) {
+    const completed = all.filter((s) => s.status === 'completed');
+    const protectedIds = new Set<string>();
+    const seenBranches = new Set<string>();
+
+    for (const snap of completed) {
+      for (const branch of Object.keys(snap.branchRefs)) {
+        if (!seenBranches.has(branch)) {
+          seenBranches.add(branch);
+          protectedIds.add(snap.id);
+        }
+      }
+    }
+
+    const candidates = completed.slice(retentionLimit);
+    for (const old of candidates) {
+      if (protectedIds.has(old.id)) continue;
       if (old.bundleObjectKey) {
         await this.storage.deleteObject(old.bundleObjectKey);
       }

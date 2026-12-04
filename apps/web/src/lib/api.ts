@@ -5,12 +5,24 @@ const EMPTY_MANIFEST: PublicSiteManifestDTO = {
   site: {
     ownerName: 'Portfolio Owner',
     headline: 'Software Engineer',
+    tagline: '',
     bioMd: '',
+    location: '',
+    timezone: '',
+    availabilityStatus: 'open',
+    availabilityNote: '',
+    emailPublic: '',
+    bookingUrl: '',
     skills: [],
     contactLinks: [],
+    seoTitle: '',
+    seoDescription: '',
+    themeAccent: '#10b981',
     updatedAt: new Date(0).toISOString(),
   },
   projects: [],
+  posts: [],
+  recentActivity: [],
 };
 
 /** Fetches the CDN-cached public manifest without touching apps/api. */

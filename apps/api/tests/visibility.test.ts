@@ -1,34 +1,43 @@
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import { describe, expect, it, vi } from 'vitest';
-import { buildPublicManifest } from '../src/lib/manifest.js';
+import { describe, expect, it } from 'vitest';
+import { buildPublicProjectFromRows } from '../src/lib/manifest.js';
 import { registerAdminRoutes } from '../src/routes/admin.js';
 import type { StorageClient } from '../src/lib/s3.js';
 import type { GitHubAppClient } from '../src/lib/github.js';
 import type { SyncWorker } from '../src/worker/sync.js';
 
 describe('visibility & admin auth isolation', () => {
-  it('excludes private projects and visibility labels from public manifest', async () => {
-    const mockSettings = {
-      id: 1,
-      ownerName: 'David',
-      headline: 'Engineer',
-      bioMd: 'Hello',
-      skills: ['TypeScript'],
-      contactLinks: [{ label: 'GitHub', url: 'https://github.com/david' }],
-      updatedAt: new Date('2026-12-01T00:00:00Z'),
-    };
-    const publicProj = {
+  it('omits repoUrl when showRepoLink is false and exposes it when true', () => {
+    const baseProj = {
       id: 'proj-pub',
       slug: 'public-app',
       title: 'Public App',
+      tagline: 'Fast app',
       summary: 'Visible',
       contentMd: '# Details',
+      category: 'Engineering',
+      status: 'shipped',
+      role: 'Lead',
+      teamSize: '1',
+      startedOn: '2026-01',
+      endedOn: '2026-06',
+      featured: true,
+      sortOrder: 0,
       techStack: ['Next.js'],
-      visibility: 'public',
+      liveUrl: '',
+      demoVideoUrl: '',
+      docsUrl: '',
+      showRepoLink: false,
+      seoTitle: '',
+      seoDescription: '',
+      publishState: 'draft',
+      publishedSnapshot: null,
+      lockedFields: [],
+      visibility: 'public' as const,
       githubRepoId: 101,
-      githubFullName: 'octocat/public-app',
+      githubFullName: 'octocat/secret-repo',
       trackedBranches: ['main'],
       retentionLimit: 10,
       createdAt: new Date(),
@@ -42,36 +51,33 @@ describe('visibility & admin auth isolation', () => {
         mimeType: 'image/png',
         sizeBytes: 1024,
         altText: 'Cover screenshot',
+        caption: '',
+        role: 'cover',
+        sortOrder: 0,
         privateObjectKey: 'private-media/proj-pub/asset-1',
         publicObjectKey: 'public-media/proj-pub/asset-1',
         isPublicCover: true,
         createdAt: new Date(),
       },
     ];
-
-    let callIndex = 0;
-    const mockDb = {
-      select: () => ({
-        from: () => ({
-          where: async () => {
-            callIndex++;
-            if (callIndex === 1) return [mockSettings];
-            if (callIndex === 2) return [publicProj];
-            return mockAssets;
-          },
-        }),
-      }),
-    } as never;
-
     const mockStorage = {
       getPublicUrl: (key: string) => `https://cdn.example.com/${key}`,
     } as unknown as StorageClient;
 
-    const manifest = await buildPublicManifest(mockDb, mockStorage);
-    expect(manifest.projects).toHaveLength(1);
-    expect(manifest.projects[0]?.slug).toBe('public-app');
-    expect('visibility' in (manifest.projects[0] as unknown as Record<string, unknown>)).toBe(false);
-    expect(manifest.projects[0]?.coverMedia?.altText).toBe('Cover screenshot');
+    const privateRepoDto = buildPublicProjectFromRows(baseProj, mockAssets, [], [], undefined, mockStorage);
+    expect(privateRepoDto.repoUrl).toBeNull();
+    expect('visibility' in (privateRepoDto as unknown as Record<string, unknown>)).toBe(false);
+    expect(privateRepoDto.coverMedia?.altText).toBe('Cover screenshot');
+
+    const publicRepoDto = buildPublicProjectFromRows(
+      { ...baseProj, showRepoLink: true },
+      mockAssets,
+      [],
+      [],
+      undefined,
+      mockStorage
+    );
+    expect(publicRepoDto.repoUrl).toBe('https://github.com/octocat/secret-repo');
   });
 
   it('rejects unauthenticated requests to /api/admin/*', async () => {

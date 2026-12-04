@@ -3,7 +3,15 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import type { AdminProjectDetailDTO, ProjectVisibility } from '@portfolio/shared';
+import type {
+  AdminProjectDetailDTO,
+  MediaRole,
+  ProjectMetricDTO,
+  ProjectSectionDTO,
+  ProjectStatus,
+  ProjectVisibility,
+  SectionKind,
+} from '@portfolio/shared';
 import { BranchSelector } from '@/components/BranchSelector';
 import { VisibilityToggle } from '@/components/VisibilityToggle';
 import { apiProxyFetch } from '@/lib/api';
@@ -13,14 +21,32 @@ export default function AdminProjectEditorPage() {
   const router = useRouter();
   const [detail, setDetail] = useState<AdminProjectDetailDTO | null>(null);
   const [availableBranches, setAvailableBranches] = useState<string[]>([]);
+
   const [title, setTitle] = useState('');
+  const [tagline, setTagline] = useState('');
   const [summary, setSummary] = useState('');
+  const [category, setCategory] = useState('Engineering');
+  const [status, setStatus] = useState<ProjectStatus>('shipped');
+  const [role, setRole] = useState('');
+  const [teamSize, setTeamSize] = useState('');
+  const [startedOn, setStartedOn] = useState('');
+  const [endedOn, setEndedOn] = useState('');
+  const [featured, setFeatured] = useState(false);
+  const [showRepoLink, setShowRepoLink] = useState(false);
+  const [liveUrl, setLiveUrl] = useState('');
+  const [demoVideoUrl, setDemoVideoUrl] = useState('');
+  const [docsUrl, setDocsUrl] = useState('');
   const [contentMd, setContentMd] = useState('');
   const [techStackText, setTechStackText] = useState('');
   const [visibility, setVisibility] = useState<ProjectVisibility>('private');
   const [trackedBranches, setTrackedBranches] = useState<string[]>(['main']);
   const [retentionLimit, setRetentionLimit] = useState(10);
+  const [sections, setSections] = useState<ProjectSectionDTO[]>([]);
+  const [metrics, setMetrics] = useState<ProjectMetricDTO[]>([]);
+
   const [altText, setAltText] = useState('');
+  const [caption, setCaption] = useState('');
+  const [mediaRole, setMediaRole] = useState<MediaRole>('cover');
   const [isPublicCover, setIsPublicCover] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,17 +55,32 @@ export default function AdminProjectEditorPage() {
     try {
       const data = await apiProxyFetch<AdminProjectDetailDTO>(`admin/projects/${id}`);
       setDetail(data);
-      setTitle(data.project.title);
-      setSummary(data.project.summary);
-      setContentMd(data.project.contentMd);
-      setTechStackText(data.project.techStack.join(', '));
-      setVisibility(data.project.visibility);
-      setTrackedBranches(data.project.trackedBranches);
-      setRetentionLimit(data.project.retentionLimit);
-      setAvailableBranches(data.project.trackedBranches);
+      const p = data.project;
+      setTitle(p.title);
+      setTagline(p.tagline);
+      setSummary(p.summary);
+      setCategory(p.category);
+      setStatus(p.status);
+      setRole(p.role);
+      setTeamSize(p.teamSize);
+      setStartedOn(p.startedOn);
+      setEndedOn(p.endedOn);
+      setFeatured(p.featured);
+      setShowRepoLink(p.showRepoLink);
+      setLiveUrl(p.liveUrl);
+      setDemoVideoUrl(p.demoVideoUrl);
+      setDocsUrl(p.docsUrl);
+      setContentMd(p.contentMd);
+      setTechStackText(p.techStack.join(', '));
+      setVisibility(p.visibility);
+      setTrackedBranches(p.trackedBranches);
+      setRetentionLimit(p.retentionLimit);
+      setSections(data.sections);
+      setMetrics(data.metrics);
+      setAvailableBranches(p.trackedBranches);
 
       apiProxyFetch<{ branches: string[] }>(
-        `admin/github/branches?repoFullName=${encodeURIComponent(data.project.githubFullName)}`
+        `admin/github/branches?repoFullName=${encodeURIComponent(p.githubFullName)}`
       )
         .then((b) => setAvailableBranches(b.branches))
         .catch(() => undefined);
@@ -52,7 +93,7 @@ export default function AdminProjectEditorPage() {
     void loadDetail();
   }, [loadDetail]);
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSaveDraft = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setStatusMsg(null);
@@ -61,21 +102,65 @@ export default function AdminProjectEditorPage() {
         method: 'PATCH',
         body: JSON.stringify({
           title,
+          tagline,
           summary,
+          category,
+          status,
+          role,
+          teamSize,
+          startedOn,
+          endedOn,
+          featured,
+          showRepoLink,
+          liveUrl,
+          demoVideoUrl,
+          docsUrl,
           contentMd,
-          techStack: techStackText
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
+          techStack: techStackText.split(',').map((s) => s.trim()).filter(Boolean),
           visibility,
           trackedBranches,
           retentionLimit: Number(retentionLimit),
+          sections: sections.map((s, idx) => ({
+            kind: s.kind,
+            title: s.title,
+            bodyMd: s.bodyMd,
+            sortOrder: idx,
+          })),
+          metrics: metrics.map((m, idx) => ({
+            label: m.label,
+            value: m.value,
+            sortOrder: idx,
+          })),
         }),
       });
-      setStatusMsg('Project saved and public manifest updated.');
+      setStatusMsg('Draft saved.');
       await loadDetail();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
+    }
+  };
+
+  const handlePublish = async () => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await apiProxyFetch(`admin/projects/${id}/publish`, { method: 'POST' });
+      setStatusMsg('Published live to public portfolio.');
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Publish failed');
+    }
+  };
+
+  const handleRefreshFromGitHub = async () => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await apiProxyFetch(`admin/projects/${id}/refresh`, { method: 'POST' });
+      setStatusMsg('Refreshed unlocked fields from GitHub.');
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'GitHub refresh failed');
     }
   };
 
@@ -93,6 +178,8 @@ export default function AdminProjectEditorPage() {
             mimeType: file.type,
             sizeBytes: file.size,
             altText,
+            caption,
+            role: mediaRole,
             isPublicCover,
           }),
         }
@@ -103,9 +190,7 @@ export default function AdminProjectEditorPage() {
         headers: { 'Content-Type': file.type },
         body: file,
       });
-      if (!putRes.ok) {
-        throw new Error('Direct storage upload failed');
-      }
+      if (!putRes.ok) throw new Error('Direct storage upload failed');
 
       await apiProxyFetch(`admin/projects/${id}/media`, {
         method: 'POST',
@@ -116,10 +201,13 @@ export default function AdminProjectEditorPage() {
           mimeType: file.type,
           sizeBytes: file.size,
           altText,
+          caption,
+          role: mediaRole,
           isPublicCover,
         }),
       });
       setAltText('');
+      setCaption('');
       setStatusMsg('Media uploaded.');
       await loadDetail();
     } catch (err) {
@@ -135,83 +223,253 @@ export default function AdminProjectEditorPage() {
 
   if (!detail) {
     return (
-      <main id="main-content" className="mx-auto max-w-4xl px-4 py-12 text-sm text-gray-600">
+      <main id="main-content" className="mx-auto max-w-4xl py-12 font-mono text-xs text-gray-400">
         {error ? error : 'Loading project…'}
       </main>
     );
   }
 
+  const missing: string[] = [];
+  if (!tagline && !summary) missing.push('Tagline/Summary');
+  if (detail.mediaAssets.length === 0) missing.push('Cover Image');
+  if (sections.length === 0) missing.push('Case Study Sections');
+  if (metrics.length === 0) missing.push('Impact Metrics');
+
   return (
-    <main id="main-content" className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 pb-4">
+    <main id="main-content" className="mx-auto max-w-4xl space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#232834] pb-4">
         <div>
-          <Link href="/admin" className="text-sm text-blue-700 hover:underline">
+          <Link href="/admin" className="font-mono text-xs text-emerald-400 hover:underline">
             ← Back to Dashboard
           </Link>
-          <h1 className="mt-1 text-2xl font-bold text-gray-900">{detail.project.title}</h1>
+          <h1 className="mt-1 text-2xl font-bold text-gray-50">{detail.project.title}</h1>
+          <p className="font-mono text-xs text-gray-500">
+            {detail.project.githubFullName} · {detail.project.publishState}
+          </p>
         </div>
-        <VisibilityToggle value={visibility} onChange={setVisibility} />
+        <div className="flex flex-wrap items-center gap-2">
+          <VisibilityToggle value={visibility} onChange={setVisibility} />
+          <button
+            type="button"
+            onClick={handleRefreshFromGitHub}
+            className="min-h-[38px] rounded border border-[#232834] bg-[#171b23] px-3 py-1.5 font-mono text-xs text-gray-200 hover:border-emerald-500/50"
+          >
+            Refresh from GitHub
+          </button>
+          <button
+            type="button"
+            onClick={handlePublish}
+            className="min-h-[38px] rounded bg-emerald-500 px-3.5 py-1.5 font-mono text-xs font-semibold text-black hover:bg-emerald-400"
+          >
+            Publish Live
+          </button>
+        </div>
       </div>
 
-      {error && <div role="alert" className="rounded bg-red-50 p-3 text-sm text-red-800">{error}</div>}
-      {statusMsg && <div className="rounded bg-emerald-50 p-3 text-sm text-emerald-900">{statusMsg}</div>}
+      {missing.length > 0 && (
+        <div className="rounded border border-amber-500/30 bg-amber-500/10 p-3 font-mono text-xs text-amber-200">
+          Completeness hints — missing: {missing.join(', ')}
+        </div>
+      )}
 
-      <form onSubmit={handleSave} className="space-y-4 rounded-lg border border-gray-200 bg-white p-6">
-        <div>
-          <label htmlFor="title" className="block text-sm font-medium text-gray-800">Title</label>
-          <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm" />
+      {error && <div role="alert" className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
+      {statusMsg && <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">{statusMsg}</div>}
+
+      <form onSubmit={handleSaveDraft} className="space-y-6 rounded-lg border border-[#232834] bg-[#11141a] p-6">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="title" className="block font-mono text-xs text-gray-300">Title</label>
+            <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          </div>
+          <div>
+            <label htmlFor="category" className="block font-mono text-xs text-gray-300">Category</label>
+            <input id="category" value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          </div>
+          <div>
+            <label htmlFor="role" className="block font-mono text-xs text-gray-300">Your Role</label>
+            <input id="role" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Lead Engineer" className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          </div>
+          <div>
+            <label htmlFor="status" className="block font-mono text-xs text-gray-300">Status</label>
+            <select id="status" value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100">
+              <option value="shipped">shipped</option>
+              <option value="in_progress">in_progress</option>
+              <option value="archived">archived</option>
+            </select>
+          </div>
         </div>
+
         <div>
-          <label htmlFor="summary" className="block text-sm font-medium text-gray-800">Summary</label>
-          <input id="summary" value={summary} onChange={(e) => setSummary(e.target.value)} className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm" />
+          <label htmlFor="tagline" className="block font-mono text-xs text-gray-300">Tagline (One-line outcome)</label>
+          <input id="tagline" value={tagline} onChange={(e) => setTagline(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
         </div>
-        <div>
-          <label htmlFor="tech" className="block text-sm font-medium text-gray-800">Tech Stack (comma-separated)</label>
-          <input id="tech" value={techStackText} onChange={(e) => setTechStackText(e.target.value)} className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm" />
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="liveUrl" className="block font-mono text-xs text-gray-300">Live URL</label>
+            <input id="liveUrl" value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          </div>
+          <div>
+            <label htmlFor="demoUrl" className="block font-mono text-xs text-gray-300">Demo Video URL</label>
+            <input id="demoUrl" value={demoVideoUrl} onChange={(e) => setDemoVideoUrl(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          </div>
+          <div>
+            <label htmlFor="docsUrl" className="block font-mono text-xs text-gray-300">Docs URL</label>
+            <input id="docsUrl" value={docsUrl} onChange={(e) => setDocsUrl(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          </div>
         </div>
-        <div>
-          <label htmlFor="content" className="block text-sm font-medium text-gray-800">Case Study (Markdown)</label>
-          <textarea id="content" rows={8} value={contentMd} onChange={(e) => setContentMd(e.target.value)} className="mt-1 w-full rounded border border-gray-300 px-3 py-2 font-mono text-sm" />
+
+        <div className="flex flex-wrap gap-6 font-mono text-xs text-gray-300">
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} className="accent-emerald-500" />
+            Featured in Selected Work
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={showRepoLink} onChange={(e) => setShowRepoLink(e.target.checked)} className="accent-emerald-500" />
+            Show public GitHub repo link
+          </label>
         </div>
+
         <div>
-          <span className="mb-2 block text-sm font-medium text-gray-800">Tracked Branches</span>
+          <label htmlFor="tech" className="block font-mono text-xs text-gray-300">Tech Stack (comma-separated)</label>
+          <input id="tech" value={techStackText} onChange={(e) => setTechStackText(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+        </div>
+
+        {/* Impact Metrics */}
+        <div className="space-y-2 border-t border-[#232834] pt-4">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-xs font-semibold text-emerald-400">Impact Metrics</span>
+            <button
+              type="button"
+              onClick={() => setMetrics([...metrics, { id: crypto.randomUUID(), label: 'Latency', value: '<50ms', sortOrder: metrics.length }])}
+              className="font-mono text-xs text-emerald-400 hover:underline"
+            >
+              + Add Metric
+            </button>
+          </div>
+          {metrics.map((m, idx) => (
+            <div key={m.id} className="flex gap-2">
+              <input
+                value={m.label}
+                onChange={(e) => setMetrics(metrics.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))}
+                placeholder="Label (e.g. p95 Latency)"
+                className="flex-1 rounded border border-[#232834] bg-[#090b0e] px-3 py-1.5 text-sm text-gray-100"
+              />
+              <input
+                value={m.value}
+                onChange={(e) => setMetrics(metrics.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))}
+                placeholder="Value (e.g. 40% faster)"
+                className="w-40 rounded border border-[#232834] bg-[#090b0e] px-3 py-1.5 text-sm text-gray-100"
+              />
+              <button
+                type="button"
+                onClick={() => setMetrics(metrics.filter((_, i) => i !== idx))}
+                className="px-2 font-mono text-xs text-red-400"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Case Study Sections */}
+        <div className="space-y-3 border-t border-[#232834] pt-4">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-xs font-semibold text-emerald-400">Case Study Sections</span>
+            <button
+              type="button"
+              onClick={() =>
+                setSections([
+                  ...sections,
+                  { id: crypto.randomUUID(), kind: 'problem', title: 'Problem', bodyMd: '', sortOrder: sections.length },
+                ])
+              }
+              className="font-mono text-xs text-emerald-400 hover:underline"
+            >
+              + Add Section
+            </button>
+          </div>
+          {sections.map((sec, idx) => (
+            <div key={sec.id} className="space-y-2 rounded border border-[#232834] bg-[#090b0e] p-3">
+              <div className="flex gap-2">
+                <select
+                  value={sec.kind}
+                  onChange={(e) =>
+                    setSections(sections.map((x, i) => (i === idx ? { ...x, kind: e.target.value as SectionKind } : x)))
+                  }
+                  className="rounded border border-[#232834] bg-[#11141a] px-2 py-1 font-mono text-xs text-gray-200"
+                >
+                  <option value="problem">problem</option>
+                  <option value="approach">approach</option>
+                  <option value="architecture">architecture</option>
+                  <option value="outcome">outcome</option>
+                  <option value="custom">custom</option>
+                </select>
+                <input
+                  value={sec.title}
+                  onChange={(e) => setSections(sections.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))}
+                  className="flex-1 rounded border border-[#232834] bg-[#11141a] px-2.5 py-1 text-sm text-gray-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSections(sections.filter((_, i) => i !== idx))}
+                  className="px-2 font-mono text-xs text-red-400"
+                >
+                  Remove
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                value={sec.bodyMd}
+                onChange={(e) => setSections(sections.map((x, i) => (i === idx ? { ...x, bodyMd: e.target.value } : x)))}
+                className="w-full rounded border border-[#232834] bg-[#11141a] px-3 py-2 font-mono text-xs text-gray-200"
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="border-t border-[#232834] pt-4">
+          <span className="mb-2 block font-mono text-xs text-gray-300">Tracked Branches</span>
           <BranchSelector availableBranches={availableBranches} selectedBranches={trackedBranches} onChange={setTrackedBranches} />
         </div>
-        <div>
-          <label htmlFor="retention" className="block text-sm font-medium text-gray-800">Snapshot Retention Limit</label>
-          <input id="retention" type="number" min={1} max={50} value={retentionLimit} onChange={(e) => setRetentionLimit(Number(e.target.value))} className="mt-1 w-32 rounded border border-gray-300 px-3 py-2 text-sm" />
-        </div>
-        <div className="flex justify-between pt-2">
-          <button type="submit" className="min-h-[44px] rounded bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800">
-            Save Changes
+
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+          <button type="submit" className="min-h-[42px] rounded bg-emerald-500 px-4 py-2 font-mono text-xs font-semibold text-black hover:bg-emerald-400">
+            Save Draft
           </button>
-          <button type="button" onClick={handleDeleteProject} className="min-h-[44px] rounded border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
-            Disconnect & Delete Backups
+          <button type="button" onClick={handleDeleteProject} className="min-h-[42px] rounded border border-red-500/40 px-4 py-2 font-mono text-xs font-medium text-red-400 hover:bg-red-500/10">
+            Delete Repo & Backups
           </button>
         </div>
       </form>
 
-      <section className="space-y-4 rounded-lg border border-gray-200 bg-white p-6">
-        <h2 className="text-lg font-semibold text-gray-900">Project Media</h2>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex-1">
-            <label htmlFor="alt-text" className="block text-xs font-medium text-gray-700">Alt Text (required for public accessibility)</label>
-            <input id="alt-text" value={altText} onChange={(e) => setAltText(e.target.value)} className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm" />
-          </div>
-          <label className="inline-flex min-h-[44px] items-center gap-2 text-sm">
-            <input type="checkbox" checked={isPublicCover} onChange={(e) => setIsPublicCover(e.target.checked)} />
-            Cover image
-          </label>
-          <input type="file" onChange={handleFileUpload} className="text-sm" />
+      {/* Media Manager */}
+      <section className="space-y-4 rounded-lg border border-[#232834] bg-[#11141a] p-6">
+        <h2 className="text-base font-semibold text-gray-100">Project Media</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <input value={altText} onChange={(e) => setAltText(e.target.value)} placeholder="Alt text (required)" className="rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption (optional)" className="rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          <select value={mediaRole} onChange={(e) => setMediaRole(e.target.value as MediaRole)} className="rounded border border-[#232834] bg-[#090b0e] px-3 py-2 font-mono text-xs text-gray-200">
+            <option value="cover">cover</option>
+            <option value="gallery">gallery</option>
+            <option value="architecture">architecture</option>
+          </select>
         </div>
-        <ul className="divide-y divide-gray-200 text-sm">
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="inline-flex items-center gap-2 font-mono text-xs text-gray-300">
+            <input type="checkbox" checked={isPublicCover} onChange={(e) => setIsPublicCover(e.target.checked)} className="accent-emerald-500" />
+            Set as public cover
+          </label>
+          <input type="file" onChange={handleFileUpload} className="font-mono text-xs text-gray-300" />
+        </div>
+        <ul className="divide-y divide-[#232834] text-sm">
           {detail.mediaAssets.map((a) => (
-            <li key={a.id} className="flex items-center justify-between py-2">
-              <span>{a.filename} ({a.altText || 'no alt text'})</span>
+            <li key={a.id} className="flex items-center justify-between py-2 font-mono text-xs text-gray-300">
+              <span>{a.filename} · {a.role} · {a.altText || 'no alt text'}</span>
               <button
                 type="button"
                 onClick={() => apiProxyFetch(`admin/media/${a.id}`, { method: 'DELETE' }).then(loadDetail)}
-                className="min-h-[44px] px-2 text-xs text-red-700 hover:underline"
+                className="text-red-400 hover:underline"
               >
                 Delete
               </button>
@@ -220,28 +478,37 @@ export default function AdminProjectEditorPage() {
         </ul>
       </section>
 
-      <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-6">
-        <h2 className="text-lg font-semibold text-gray-900">Backup Snapshots</h2>
-        <ul className="divide-y divide-gray-200 text-sm">
+      {/* Backup Snapshots & Restore */}
+      <section className="space-y-3 rounded-lg border border-[#232834] bg-[#11141a] p-6">
+        <h2 className="text-base font-semibold text-gray-100">Backup Snapshots & Restore</h2>
+        <ul className="divide-y divide-[#232834] font-mono text-xs">
           {detail.snapshots.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <div>
-                <span className="font-medium">{s.status}</span> · {s.triggerSource} · {new Date(s.createdAt).toLocaleString()}
-                <div className="text-xs text-gray-500">
-                  {Object.entries(s.branchRefs).map(([b, sha]) => `${b}: ${sha.slice(0, 8)}`).join(', ')}
+            <li key={s.id} className="space-y-1.5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className={s.status === 'completed' ? 'text-emerald-400' : 'text-red-400'}>{s.status}</span>
+                  <span className="ml-2 text-gray-400">{s.triggerSource} · {new Date(s.createdAt).toLocaleString()}</span>
                 </div>
+                {s.status === 'completed' && s.bundleObjectKey && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const { downloadUrl } = await apiProxyFetch<{ downloadUrl: string }>(`admin/snapshots/${s.id}/download`);
+                      window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+                    }}
+                    className="rounded border border-[#232834] bg-[#171b23] px-3 py-1 text-gray-200 hover:border-emerald-500/50"
+                  >
+                    Download Bundle
+                  </button>
+                )}
               </div>
-              {s.status === 'completed' && s.bundleObjectKey && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const { downloadUrl } = await apiProxyFetch<{ downloadUrl: string }>(`admin/snapshots/${s.id}/download`);
-                    window.open(downloadUrl, '_blank', 'noopener,noreferrer');
-                  }}
-                  className="min-h-[44px] rounded border border-gray-300 px-3 py-1 text-xs font-medium hover:bg-gray-100"
-                >
-                  Download Bundle
-                </button>
+              <div className="text-gray-500">
+                {Object.entries(s.branchRefs).map(([b, sha]) => `${b}@${sha.slice(0, 8)}`).join(', ')}
+              </div>
+              {s.status === 'completed' && (
+                <div className="rounded bg-[#090b0e] px-2.5 py-1.5 text-[11px] text-gray-400">
+                  Restore: <code>git clone repo.bundle {detail.project.slug}</code>
+                </div>
               )}
             </li>
           ))}
