@@ -7,14 +7,21 @@ export interface GitHubAppConfig {
 }
 
 export function loadGitHubAppConfigFromEnv(): GitHubAppConfig {
+  const rawKey = (process.env.GITHUB_APP_PRIVATE_KEY ?? '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/\\n/g, '\n');
   return {
-    appId: process.env.GITHUB_APP_ID ?? '',
-    privateKey: (process.env.GITHUB_APP_PRIVATE_KEY ?? '').replace(/\\n/g, '\n'),
+    appId: (process.env.GITHUB_APP_ID ?? '').trim(),
+    privateKey: rawKey,
   };
 }
 
 /** Creates an RS256 JWT for GitHub App authentication (10-minute lifetime). */
 export function createGitHubAppJwt(appId: string, privateKeyPem: string): string {
+  if (!appId || !privateKeyPem) {
+    throw new Error('GITHUB_APP_ID or GITHUB_APP_PRIVATE_KEY is missing');
+  }
   const now = Math.floor(Date.now() / 1000);
   const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
   const payload = Buffer.from(

@@ -85,22 +85,30 @@ export async function registerAdminRoutes(
   });
 
   app.get('/api/admin/github/repos', async (_request, reply) => {
-    const [owner] = await db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
-    let installationId = owner?.githubInstallationId ?? null;
-    if (!installationId) {
-      installationId = await github.discoverInstallationId();
-      if (installationId) {
-        await db
-          .update(ownerAuth)
-          .set({ githubInstallationId: installationId, updatedAt: new Date() })
-          .where(eq(ownerAuth.id, 1));
+    try {
+      const [owner] = await db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
+      let installationId = owner?.githubInstallationId ?? null;
+      if (!installationId) {
+        installationId = await github.discoverInstallationId();
+        if (installationId) {
+          await db
+            .update(ownerAuth)
+            .set({ githubInstallationId: installationId, updatedAt: new Date() })
+            .where(eq(ownerAuth.id, 1));
+        }
       }
+      if (!installationId) {
+        return reply.code(400).send({
+          error: 'GitHub App installation not found. Install the GitHub App on your account first.',
+        });
+      }
+      const repos = await github.listInstallationRepos(installationId);
+      return { installationId, repos };
+    } catch (err) {
+      return reply.code(502).send({
+        error: err instanceof Error ? err.message : 'Failed to load GitHub App repositories',
+      });
     }
-    if (!installationId) {
-      return reply.code(400).send({ error: 'GitHub App installation not found' });
-    }
-    const repos = await github.listInstallationRepos(installationId);
-    return { installationId, repos };
   });
 
   app.get('/api/admin/github/branches', async (request, reply) => {
@@ -108,12 +116,18 @@ export async function registerAdminRoutes(
     if (!repoFullName || !/^[^/\s]+\/[^/\s]+$/.test(repoFullName)) {
       return reply.code(400).send({ error: 'Invalid repoFullName query parameter' });
     }
-    const [owner] = await db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
-    if (!owner?.githubInstallationId) {
-      return reply.code(400).send({ error: 'GitHub App installation not configured' });
+    try {
+      const [owner] = await db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
+      if (!owner?.githubInstallationId) {
+        return reply.code(400).send({ error: 'GitHub App installation not configured' });
+      }
+      const info = await github.listRepoBranches(owner.githubInstallationId, repoFullName);
+      return { branches: info.branches, defaultBranch: info.defaultBranch };
+    } catch (err) {
+      return reply.code(502).send({
+        error: err instanceof Error ? err.message : 'Failed to load repository branches',
+      });
     }
-    const info = await github.listRepoBranches(owner.githubInstallationId, repoFullName);
-    return { branches: info.branches, defaultBranch: info.defaultBranch };
   });
 
   app.get('/api/admin/settings', async () => {
