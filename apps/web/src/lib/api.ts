@@ -1,4 +1,49 @@
-import type { PublicSiteManifestDTO } from '@portfolio/shared';
+import type { PublicPostDTO, PublicProjectDTO, PublicSiteManifestDTO } from '@portfolio/shared';
+
+function normalizeProject(raw: Partial<PublicProjectDTO>): PublicProjectDTO {
+  return {
+    id: raw.id ?? '',
+    slug: raw.slug ?? '',
+    title: raw.title ?? 'Untitled Project',
+    tagline: raw.tagline ?? '',
+    summary: raw.summary ?? '',
+    contentMd: raw.contentMd ?? '',
+    category: raw.category ?? '',
+    status: raw.status ?? 'shipped',
+    role: raw.role ?? '',
+    teamSize: raw.teamSize ?? '',
+    startedOn: raw.startedOn ?? '',
+    endedOn: raw.endedOn ?? '',
+    featured: Boolean(raw.featured),
+    sortOrder: typeof raw.sortOrder === 'number' ? raw.sortOrder : 0,
+    techStack: Array.isArray(raw.techStack) ? raw.techStack : [],
+    liveUrl: raw.liveUrl ?? null,
+    demoVideoUrl: raw.demoVideoUrl ?? null,
+    docsUrl: raw.docsUrl ?? null,
+    repoUrl: raw.repoUrl ?? null,
+    seoTitle: raw.seoTitle ?? '',
+    seoDescription: raw.seoDescription ?? '',
+    coverMedia: raw.coverMedia ?? null,
+    media: Array.isArray(raw.media) ? raw.media : [],
+    sections: Array.isArray(raw.sections) ? raw.sections : [],
+    metrics: Array.isArray(raw.metrics) ? raw.metrics : [],
+    repoFacts: raw.repoFacts ?? null,
+    updatedAt: raw.updatedAt ?? new Date(0).toISOString(),
+  };
+}
+
+function normalizePost(raw: Partial<PublicPostDTO>): PublicPostDTO {
+  return {
+    id: raw.id ?? '',
+    slug: raw.slug ?? '',
+    title: raw.title ?? 'Untitled Post',
+    summary: raw.summary ?? '',
+    contentMd: raw.contentMd ?? '',
+    tags: Array.isArray(raw.tags) ? raw.tags : [],
+    publishedAt: raw.publishedAt ?? new Date(0).toISOString(),
+    updatedAt: raw.updatedAt ?? new Date(0).toISOString(),
+  };
+}
 
 const EMPTY_MANIFEST: PublicSiteManifestDTO = {
   generatedAt: new Date(0).toISOString(),
@@ -50,8 +95,8 @@ export async function fetchPublicManifest(): Promise<PublicSiteManifestDTO> {
         skills: raw.site?.skills ?? [],
         contactLinks: raw.site?.contactLinks ?? [],
       },
-      projects: Array.isArray(raw.projects) ? raw.projects : [],
-      posts: Array.isArray(raw.posts) ? raw.posts : [],
+      projects: Array.isArray(raw.projects) ? raw.projects.map(normalizeProject) : [],
+      posts: Array.isArray(raw.posts) ? raw.posts.map(normalizePost) : [],
       recentActivity: Array.isArray(raw.recentActivity) ? raw.recentActivity : [],
     };
   } catch {
