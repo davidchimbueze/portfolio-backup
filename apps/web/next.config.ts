@@ -17,8 +17,15 @@ if (publicMediaBase) {
 }
 
 const nextConfig: NextConfig = {
+  transpilePackages: ['@portfolio/shared'],
   images: {
     remotePatterns,
+  },
+  webpack: (config) => {
+    config.resolve.extensionAlias = {
+      '.js': ['.ts', '.tsx', '.js'],
+    };
+    return config;
   },
 };
 
