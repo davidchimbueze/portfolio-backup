@@ -102,8 +102,24 @@ export async function registerAdminRoutes(
           error: 'GitHub App installation not found. Install the GitHub App on your account first.',
         });
       }
-      const repos = await github.listInstallationRepos(installationId);
-      return { installationId, repos };
+      try {
+        const repos = await github.listInstallationRepos(installationId);
+        return { installationId, repos };
+      } catch (err) {
+        // Re-discover in case the saved installationId is stale or was uninstalled/reinstalled.
+        if (err instanceof Error && err.message.includes('404')) {
+          const freshId = await github.discoverInstallationId();
+          if (freshId && freshId !== installationId) {
+            await db
+              .update(ownerAuth)
+              .set({ githubInstallationId: freshId, updatedAt: new Date() })
+              .where(eq(ownerAuth.id, 1));
+            const repos = await github.listInstallationRepos(freshId);
+            return { installationId: freshId, repos };
+          }
+        }
+        throw err;
+      }
     } catch (err) {
       return reply.code(502).send({
         error: err instanceof Error ? err.message : 'Failed to load GitHub App repositories',
