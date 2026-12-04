@@ -15,7 +15,10 @@ export default function AdminLoginPage() {
   useEffect(() => {
     apiProxyFetch<{ initialized: boolean }>('auth/status')
       .then((data) => setInitialized(data.initialized))
-      .catch(() => setInitialized(true));
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Failed to reach backend auth status');
+        setInitialized(false);
+      });
   }, []);
 
   const handleLogin = async () => {

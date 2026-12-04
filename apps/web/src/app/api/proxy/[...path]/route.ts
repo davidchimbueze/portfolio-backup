@@ -26,12 +26,23 @@ async function handleProxy(
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   const body = hasBody ? await request.arrayBuffer() : undefined;
 
-  const upstream = await fetch(targetUrl.toString(), {
-    method: request.method,
-    headers,
-    body,
-    redirect: 'manual',
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(targetUrl.toString(), {
+      method: request.method,
+      headers,
+      body,
+      redirect: 'manual',
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Upstream fetch failed';
+    return new Response(
+      JSON.stringify({
+        error: `Backend unreachable at ${apiBase} (check Vercel API_BASE_URL): ${msg}`,
+      }),
+      { status: 502, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
 
   const responseHeaders = new Headers();
   const upstreamType = upstream.headers.get('content-type');
