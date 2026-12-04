@@ -55,7 +55,7 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Database): Pr
   const rpID = process.env.RP_ID ?? 'localhost';
   const expectedOrigin = process.env.RP_ORIGIN ?? 'http://localhost:3000';
   const sessionSecret = process.env.SESSION_SECRET ?? 'dev-session-secret-change-me';
-  const bootstrapToken = process.env.BOOTSTRAP_SETUP_TOKEN ?? '';
+  const bootstrapToken = (process.env.BOOTSTRAP_SETUP_TOKEN ?? '').trim();
 
   app.get('/api/auth/status', async () => {
     const [owner] = await db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
@@ -66,8 +66,11 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Database): Pr
     '/api/auth/passkey/register/options',
     { config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } },
     async (request, reply) => {
+      if (!bootstrapToken) {
+        return reply.code(500).send({ error: 'BOOTSTRAP_SETUP_TOKEN is not configured on the backend' });
+      }
       const parsed = setupTokenSchema.safeParse(request.body);
-      if (!parsed.success || !verifyBootstrapSetupToken(parsed.data.setupToken, bootstrapToken)) {
+      if (!parsed.success || !verifyBootstrapSetupToken(parsed.data.setupToken.trim(), bootstrapToken)) {
         return reply.code(403).send({ error: 'Invalid setup token' });
       }
 
@@ -98,7 +101,7 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Database): Pr
     { config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } },
     async (request, reply) => {
       const parsed = registerVerifySchema.safeParse(request.body);
-      if (!parsed.success || !verifyBootstrapSetupToken(parsed.data.setupToken, bootstrapToken)) {
+      if (!parsed.success || !verifyBootstrapSetupToken(parsed.data.setupToken.trim(), bootstrapToken)) {
         return reply.code(403).send({ error: 'Invalid setup token' });
       }
 
