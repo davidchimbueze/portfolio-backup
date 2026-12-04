@@ -137,6 +137,7 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Database): Pr
           expectedChallenge,
           expectedOrigin,
           expectedRPID: rpID,
+          requireUserVerification: false,
         });
 
         if (!verification.verified || !verification.registrationInfo) {
@@ -231,6 +232,7 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Database): Pr
         expectedChallenge,
         expectedOrigin,
         expectedRPID: rpID,
+        requireUserVerification: false,
         credential: {
           id: owner.passkeyCredentialId,
           publicKey: new Uint8Array(Buffer.from(owner.passkeyPublicKey, 'base64url')),
