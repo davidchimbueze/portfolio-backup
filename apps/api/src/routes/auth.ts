@@ -84,20 +84,27 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Database): Pr
         return reply.code(403).send({ error: 'Passkey already registered' });
       }
 
-      const options = await generateRegistrationOptions({
-        rpName: 'Personal Portfolio Admin',
-        rpID,
-        userName: 'owner',
-        attestationType: 'none',
-        authenticatorSelection: {
-          residentKey: 'preferred',
-          userVerification: 'preferred',
-        },
-      });
+      try {
+        const options = await generateRegistrationOptions({
+          rpName: 'Personal Portfolio Admin',
+          rpID,
+          userName: 'owner',
+          attestationType: 'none',
+          authenticatorSelection: {
+            residentKey: 'preferred',
+            userVerification: 'preferred',
+          },
+        });
 
-      const challengeCookie = createChallengeToken(options.challenge, sessionSecret);
-      reply.setCookie(CHALLENGE_COOKIE_NAME, challengeCookie, cookieOptions(CHALLENGE_TTL_SECONDS));
-      return options;
+        const challengeCookie = createChallengeToken(options.challenge, sessionSecret);
+        reply.setCookie(CHALLENGE_COOKIE_NAME, challengeCookie, cookieOptions(CHALLENGE_TTL_SECONDS));
+        return options;
+      } catch (err) {
+        request.log.error(err, 'generateRegistrationOptions failed');
+        return reply.code(500).send({
+          error: err instanceof Error ? err.message : 'Failed to generate registration options',
+        });
+      }
     }
   );
 
@@ -123,43 +130,50 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Database): Pr
         return reply.code(400).send({ error: 'Missing or expired registration challenge' });
       }
 
-      const regResponse = parsed.data.response as RegistrationResponseParam;
-      const verification = await verifyRegistrationResponse({
-        response: regResponse,
-        expectedChallenge,
-        expectedOrigin,
-        expectedRPID: rpID,
-      });
+      try {
+        const regResponse = parsed.data.response as RegistrationResponseParam;
+        const verification = await verifyRegistrationResponse({
+          response: regResponse,
+          expectedChallenge,
+          expectedOrigin,
+          expectedRPID: rpID,
+        });
 
-      if (!verification.verified || !verification.registrationInfo) {
-        return reply.code(400).send({ error: 'Passkey verification failed' });
-      }
+        if (!verification.verified || !verification.registrationInfo) {
+          return reply.code(400).send({ error: 'Passkey verification failed' });
+        }
 
-      const { credential } = verification.registrationInfo;
-      await db
-        .insert(ownerAuth)
-        .values({
-          id: 1,
-          passkeyCredentialId: credential.id,
-          passkeyPublicKey: Buffer.from(credential.publicKey).toString('base64url'),
-          passkeyCounter: credential.counter,
-          transports: credential.transports ?? [],
-          updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: ownerAuth.id,
-          set: {
+        const { credential } = verification.registrationInfo;
+        await db
+          .insert(ownerAuth)
+          .values({
+            id: 1,
             passkeyCredentialId: credential.id,
             passkeyPublicKey: Buffer.from(credential.publicKey).toString('base64url'),
             passkeyCounter: credential.counter,
             transports: credential.transports ?? [],
             updatedAt: new Date(),
-          },
-        });
+          })
+          .onConflictDoUpdate({
+            target: ownerAuth.id,
+            set: {
+              passkeyCredentialId: credential.id,
+              passkeyPublicKey: Buffer.from(credential.publicKey).toString('base64url'),
+              passkeyCounter: credential.counter,
+              transports: credential.transports ?? [],
+              updatedAt: new Date(),
+            },
+          });
 
-      reply.clearCookie(CHALLENGE_COOKIE_NAME, { path: '/' });
-      reply.setCookie(SESSION_COOKIE_NAME, createSessionToken(sessionSecret), cookieOptions(SESSION_TTL_SECONDS));
-      return { ok: true };
+        reply.clearCookie(CHALLENGE_COOKIE_NAME, { path: '/' });
+        reply.setCookie(SESSION_COOKIE_NAME, createSessionToken(sessionSecret), cookieOptions(SESSION_TTL_SECONDS));
+        return { ok: true };
+      } catch (err) {
+        request.log.error(err, 'verifyRegistrationResponse failed');
+        return reply.code(400).send({
+          error: err instanceof Error ? err.message : 'Passkey registration verification failed',
+        });
+      }
     }
   );
 
