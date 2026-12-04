@@ -15,30 +15,45 @@ import type { PublicSiteManifestDTO } from '@portfolio/shared';
 export interface S3Config {
   endpoint: string;
   region: string;
-  bucket: string;
+  privateBucket: string;
+  publicBucket: string;
   accessKeyId: string;
   secretAccessKey: string;
   publicMediaBaseUrl: string;
 }
 
 export function loadS3ConfigFromEnv(): S3Config {
+  const endpoint = (
+    process.env.AWS_ENDPOINT_URL_S3 ??
+    process.env.S3_ENDPOINT ??
+    'http://localhost:9000'
+  ).replace(/\/$/, '');
+  const privateBucket =
+    process.env.S3_PRIVATE_BUCKET ?? process.env.S3_BUCKET ?? 'portfolio-private';
+  const publicBucket =
+    process.env.S3_PUBLIC_BUCKET ?? process.env.S3_BUCKET ?? 'portfolio-public';
+  const defaultPublicBase = `${endpoint}/${publicBucket}`;
+
   return {
-    endpoint: process.env.S3_ENDPOINT ?? 'http://localhost:9000',
-    region: process.env.S3_REGION ?? 'auto',
-    bucket: process.env.S3_BUCKET ?? 'portfolio-backup',
-    accessKeyId: process.env.S3_ACCESS_KEY_ID ?? '',
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '',
-    publicMediaBaseUrl: (process.env.PUBLIC_MEDIA_BASE_URL ?? 'https://cdn.example.com').replace(/\/$/, ''),
+    endpoint,
+    region: process.env.AWS_REGION ?? process.env.S3_REGION ?? 'auto',
+    privateBucket,
+    publicBucket,
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID ?? process.env.S3_ACCESS_KEY_ID ?? '',
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY ?? process.env.S3_SECRET_ACCESS_KEY ?? '',
+    publicMediaBaseUrl: (process.env.PUBLIC_MEDIA_BASE_URL ?? defaultPublicBase).replace(/\/$/, ''),
   };
 }
 
 export class StorageClient {
   private readonly client: S3Client;
-  private readonly bucket: string;
+  private readonly privateBucket: string;
+  private readonly publicBucket: string;
   private readonly publicMediaBaseUrl: string;
 
   constructor(config: S3Config = loadS3ConfigFromEnv(), clientOverride?: S3Client) {
-    this.bucket = config.bucket;
+    this.privateBucket = config.privateBucket;
+    this.publicBucket = config.publicBucket;
     this.publicMediaBaseUrl = config.publicMediaBaseUrl;
     this.client =
       clientOverride ??
@@ -53,6 +68,10 @@ export class StorageClient {
       });
   }
 
+  private bucketForKey(objectKey: string): string {
+    return objectKey.startsWith('public-media/') ? this.publicBucket : this.privateBucket;
+  }
+
   public getPublicUrl(publicObjectKey: string): string {
     return `${this.publicMediaBaseUrl}/${publicObjectKey}`;
   }
@@ -61,7 +80,7 @@ export class StorageClient {
     const stream = fs.createReadStream(filePath);
     await this.client.send(
       new PutObjectCommand({
-        Bucket: this.bucket,
+        Bucket: this.bucketForKey(objectKey),
         Key: objectKey,
         Body: stream,
         ContentType: contentType,
@@ -72,7 +91,7 @@ export class StorageClient {
   public async publishPublicManifest(manifest: PublicSiteManifestDTO): Promise<void> {
     await this.client.send(
       new PutObjectCommand({
-        Bucket: this.bucket,
+        Bucket: this.publicBucket,
         Key: 'public-media/public-projects.json',
         Body: JSON.stringify(manifest),
         ContentType: 'application/json; charset=utf-8',
@@ -87,7 +106,7 @@ export class StorageClient {
     contentLength: number
   ): Promise<string> {
     const command = new PutObjectCommand({
-      Bucket: this.bucket,
+      Bucket: this.bucketForKey(objectKey),
       Key: objectKey,
       ContentType: contentType,
       ContentLength: contentLength,
@@ -97,7 +116,7 @@ export class StorageClient {
 
   public async createPresignedGetUrl(objectKey: string, expiresInSeconds = 300): Promise<string> {
     const command = new GetObjectCommand({
-      Bucket: this.bucket,
+      Bucket: this.bucketForKey(objectKey),
       Key: objectKey,
     });
     return getSignedUrl(this.client, command, { expiresIn: expiresInSeconds });
@@ -107,7 +126,7 @@ export class StorageClient {
     try {
       const res = await this.client.send(
         new HeadObjectCommand({
-          Bucket: this.bucket,
+          Bucket: this.bucketForKey(objectKey),
           Key: objectKey,
         })
       );
@@ -118,10 +137,12 @@ export class StorageClient {
   }
 
   public async copyObject(sourceKey: string, destinationKey: string): Promise<void> {
+    const sourceBucket = this.bucketForKey(sourceKey);
+    const destBucket = this.bucketForKey(destinationKey);
     await this.client.send(
       new CopyObjectCommand({
-        Bucket: this.bucket,
-        CopySource: `${this.bucket}/${sourceKey}`,
+        Bucket: destBucket,
+        CopySource: `${sourceBucket}/${sourceKey}`,
         Key: destinationKey,
       })
     );
@@ -130,18 +151,19 @@ export class StorageClient {
   public async deleteObject(objectKey: string): Promise<void> {
     await this.client.send(
       new DeleteObjectCommand({
-        Bucket: this.bucket,
+        Bucket: this.bucketForKey(objectKey),
         Key: objectKey,
       })
     );
   }
 
   public async deletePrefix(prefix: string): Promise<void> {
+    const bucket = this.bucketForKey(prefix);
     let continuationToken: string | undefined;
     do {
       const list = await this.client.send(
         new ListObjectsV2Command({
-          Bucket: this.bucket,
+          Bucket: bucket,
           Prefix: prefix,
           ContinuationToken: continuationToken,
         })
@@ -153,7 +175,7 @@ export class StorageClient {
       if (objects.length > 0) {
         await this.client.send(
           new DeleteObjectsCommand({
-            Bucket: this.bucket,
+            Bucket: bucket,
             Delete: { Objects: objects },
           })
         );
