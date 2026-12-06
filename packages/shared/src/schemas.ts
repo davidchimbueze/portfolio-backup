@@ -126,6 +126,21 @@ export const confirmMediaSchema = presignMediaSchema.extend({
   objectKey: z.string().min(1),
 });
 
+export const siteMediaKindSchema = z.enum(['avatar', 'resume', 'og']);
+
+export const presignSiteMediaSchema = z.object({
+  kind: siteMediaKindSchema,
+  filename: z.string().min(1).max(255),
+  mimeType: z.enum(ALLOWED_MEDIA_MIME_TYPES),
+  sizeBytes: z.number().int().min(1).max(MAX_MEDIA_SIZE_BYTES),
+});
+
+export const confirmSiteMediaSchema = presignSiteMediaSchema.extend({
+  objectKey: z.string().min(1),
+});
+
+export type SiteMediaKind = z.infer<typeof siteMediaKindSchema>;
+
 export const revalidatePayloadSchema = z.object({
   slugs: z.array(z.string().min(1)).default([]),
 });

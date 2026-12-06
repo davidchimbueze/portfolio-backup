@@ -93,46 +93,50 @@ export default function AdminProjectEditorPage() {
     void loadDetail();
   }, [loadDetail]);
 
+  const persistProject = async () => {
+    await apiProxyFetch(`admin/projects/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        title,
+        tagline,
+        summary,
+        category,
+        status,
+        role,
+        teamSize,
+        startedOn,
+        endedOn,
+        featured,
+        showRepoLink,
+        liveUrl,
+        demoVideoUrl,
+        docsUrl,
+        contentMd,
+        techStack: techStackText.split(',').map((s) => s.trim()).filter(Boolean),
+        visibility,
+        trackedBranches,
+        retentionLimit: Number(retentionLimit),
+        sections: sections.map((s, idx) => ({
+          kind: s.kind,
+          title: s.title,
+          bodyMd: s.bodyMd,
+          sortOrder: idx,
+        })),
+        metrics: metrics.map((m, idx) => ({
+          label: m.label,
+          value: m.value,
+          sortOrder: idx,
+        })),
+      }),
+    });
+  };
+
   const handleSaveDraft = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setStatusMsg(null);
     try {
-      await apiProxyFetch(`admin/projects/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          title,
-          tagline,
-          summary,
-          category,
-          status,
-          role,
-          teamSize,
-          startedOn,
-          endedOn,
-          featured,
-          showRepoLink,
-          liveUrl,
-          demoVideoUrl,
-          docsUrl,
-          contentMd,
-          techStack: techStackText.split(',').map((s) => s.trim()).filter(Boolean),
-          visibility,
-          trackedBranches,
-          retentionLimit: Number(retentionLimit),
-          sections: sections.map((s, idx) => ({
-            kind: s.kind,
-            title: s.title,
-            bodyMd: s.bodyMd,
-            sortOrder: idx,
-          })),
-          metrics: metrics.map((m, idx) => ({
-            label: m.label,
-            value: m.value,
-            sortOrder: idx,
-          })),
-        }),
-      });
+      await persistProject();
       setStatusMsg('Draft saved.');
       await loadDetail();
     } catch (err) {
@@ -144,11 +148,25 @@ export default function AdminProjectEditorPage() {
     setError(null);
     setStatusMsg(null);
     try {
+      // Publish the form as it stands, not the last saved revision.
+      await persistProject();
       await apiProxyFetch(`admin/projects/${id}/publish`, { method: 'POST' });
       setStatusMsg('Published live to public portfolio.');
       await loadDetail();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Publish failed');
+    }
+  };
+
+  const handleUnpublish = async () => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await apiProxyFetch(`admin/projects/${id}/unpublish`, { method: 'POST' });
+      setStatusMsg('Unpublished. The project is now draft-only.');
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unpublish failed');
     }
   };
 
@@ -261,8 +279,17 @@ export default function AdminProjectEditorPage() {
             onClick={handlePublish}
             className="min-h-[38px] rounded bg-emerald-500 px-3.5 py-1.5 font-mono text-xs font-semibold text-black hover:bg-emerald-400"
           >
-            Publish Live
+            {detail.project.publishState === 'published' ? 'Publish changes' : 'Publish Live'}
           </button>
+          {detail.project.publishState === 'published' && (
+            <button
+              type="button"
+              onClick={handleUnpublish}
+              className="min-h-[38px] rounded border border-[#232834] bg-[#171b23] px-3 py-1.5 font-mono text-xs text-gray-200 hover:border-red-500/50 hover:text-red-300"
+            >
+              Unpublish
+            </button>
+          )}
         </div>
       </div>
 

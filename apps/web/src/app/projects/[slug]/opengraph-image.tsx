@@ -32,7 +32,7 @@ export default async function OpenGraphImage({
           border: '2px solid #232834',
         }}
       >
-        <div style={{ fontSize: 22, color: '#10b981', fontFamily: 'monospace' }}>
+        <div style={{ fontSize: 22, color: '#C13822', fontFamily: 'monospace' }}>
           ~/projects/{slug}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -41,7 +41,7 @@ export default async function OpenGraphImage({
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 20, color: '#9ca3af' }}>
           <span>{stack}</span>
-          <span style={{ color: '#10b981' }}>{manifest.site.ownerName}</span>
+          <span style={{ color: '#C13822' }}>{manifest.site.ownerName}</span>
         </div>
       </div>
     ),

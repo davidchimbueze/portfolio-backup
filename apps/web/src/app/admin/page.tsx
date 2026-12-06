@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AdminProjectDTO, GitHubRepoDTO, ProjectVisibility } from '@portfolio/shared';
 import { AdminRepoTable } from '@/components/AdminRepoTable';
 import { apiProxyFetch } from '@/lib/api';
+import { projectCompleteness } from '@/lib/completeness';
 
 export default function AdminDashboardPage() {
   const [projects, setProjects] = useState<AdminProjectDTO[]>([]);
@@ -18,6 +20,7 @@ export default function AdminDashboardPage() {
     try {
       const list = await apiProxyFetch<AdminProjectDTO[]>('admin/projects');
       setProjects(list);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load projects');
     }
@@ -42,11 +45,8 @@ export default function AdminDashboardPage() {
   const toggleRepoSelect = (repoId: number) => {
     setSelectedIds((prev) => {
       const next = { ...prev };
-      if (next[repoId]) {
-        delete next[repoId];
-      } else {
-        next[repoId] = 'showcase';
-      }
+      if (next[repoId]) delete next[repoId];
+      else next[repoId] = 'showcase';
       return next;
     });
   };
@@ -115,6 +115,20 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleSyncAll = async () => {
+    setError(null);
+    setMessage(null);
+    try {
+      await Promise.all(
+        projects.map((p) => apiProxyFetch(`admin/projects/${p.id}/sync`, { method: 'POST' }).catch(() => undefined))
+      );
+      setMessage('Backup jobs queued for all connected repositories.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sync failed');
+    }
+  };
+
   const handleDownloadLatest = async (snapshotId: string) => {
     setError(null);
     try {
@@ -128,9 +142,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleDeleteProject = async (project: AdminProjectDTO) => {
-    if (!confirm(`Remove "${project.title}" and delete all stored backups & media from this platform?`)) {
-      return;
-    }
+    if (!confirm(`Remove "${project.title}" and delete all stored backups & media from this platform?`)) return;
     setBusyId(project.id);
     setError(null);
     try {
@@ -144,137 +156,268 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const publicCount = projects.filter((p) => p.visibility === 'public').length;
-  const failedCount = projects.filter((p) => p.latestSnapshot?.status === 'failed').length;
-  const healthyCount = projects.filter((p) => p.latestSnapshot?.status === 'completed').length;
+  const stats = useMemo(() => {
+    const published = projects.filter((p) => p.publishState === 'published').length;
+    const healthy = projects.filter((p) => p.latestSnapshot?.status === 'completed').length;
+    const failed = projects.filter((p) => p.latestSnapshot?.status === 'failed').length;
+    const withSnap = projects
+      .map((p) => ({ title: p.title, bytes: p.latestSnapshot?.sizeBytes ?? 0 }))
+      .filter((p) => p.bytes > 0)
+      .sort((a, b) => b.bytes - a.bytes);
+    const total = withSnap.reduce((a, b) => a + b.bytes, 0);
+    const snapshotCount = projects.reduce((a, p) => a + (p.snapshotCount ?? 0), 0);
+    const avgComplete = projects.length
+      ? Math.round(projects.reduce((a, p) => a + projectCompleteness(p).score, 0) / projects.length)
+      : 0;
+    return { published, healthy, failed, withSnap, total, snapshotCount, avgComplete };
+  }, [projects]);
 
   return (
-    <main id="main-content" className="mx-auto max-w-5xl space-y-6">
-      <header className="border-b border-[#232834] pb-4">
-        <h1 className="text-2xl font-bold text-gray-50">Dashboard</h1>
-        <p className="mt-1 font-mono text-xs text-gray-400">
-          Backup health, repository imports, and portfolio visibility
-        </p>
-      </header>
-
-      {/* Health Summary */}
-      <dl className="grid gap-4 sm:grid-cols-4">
-        <div className="rounded-lg border border-[#232834] bg-[#11141a] p-4">
-          <dt className="font-mono text-[11px] uppercase text-gray-400">Connected Repos</dt>
-          <dd className="mt-1 font-mono text-2xl font-bold text-gray-100">{projects.length}</dd>
+    <main id="main-content" className="mx-auto max-w-[1200px]">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-[2.4rem] leading-none text-console-text">System overview.</h1>
+          <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-console-dim">
+            {projects.length} repositories · {stats.published} published · {stats.snapshotCount} snapshots · {stats.failed} failures
+          </p>
         </div>
-        <div className="rounded-lg border border-[#232834] bg-[#11141a] p-4">
-          <dt className="font-mono text-[11px] uppercase text-gray-400">Public Projects</dt>
-          <dd className="mt-1 font-mono text-2xl font-bold text-emerald-400">{publicCount}</dd>
-        </div>
-        <div className="rounded-lg border border-[#232834] bg-[#11141a] p-4">
-          <dt className="font-mono text-[11px] uppercase text-gray-400">Healthy Backups</dt>
-          <dd className="mt-1 font-mono text-2xl font-bold text-emerald-400">{healthyCount}</dd>
-        </div>
-        <div className="rounded-lg border border-[#232834] bg-[#11141a] p-4">
-          <dt className="font-mono text-[11px] uppercase text-gray-400">Failed Backups</dt>
-          <dd className={`mt-1 font-mono text-2xl font-bold ${failedCount > 0 ? 'text-red-400' : 'text-gray-400'}`}>
-            {failedCount}
-          </dd>
-        </div>
-      </dl>
-
-      {error && (
-        <div role="alert" className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
-          {error}
-        </div>
-      )}
-      {message && (
-        <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
-          {message}
-        </div>
-      )}
-
-      {/* Smart Bulk Importer */}
-      <section className="rounded-lg border border-[#232834] bg-[#11141a] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-gray-100">Smart GitHub Importer</h2>
-            <p className="font-mono text-xs text-gray-400">
-              Pulls README, stack, languages, and images automatically on import
-            </p>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleSyncAll}
+            className="min-h-[38px] rounded-[2px] bg-emerald px-4 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-console-bg transition-colors hover:bg-emerald/90"
+          >
+            Sync all
+          </button>
           <button
             type="button"
             onClick={handleLoadRepos}
-            className="min-h-[40px] rounded border border-[#232834] bg-[#171b23] px-3.5 py-1.5 font-mono text-xs font-medium text-gray-200 hover:border-emerald-500/50"
+            className="min-h-[38px] rounded-[2px] border border-console-line px-4 py-2 font-mono text-[10px] uppercase tracking-[0.1em] text-console-muted transition-colors hover:border-emerald/50 hover:text-emerald"
           >
-            Load GitHub App Repos
+            + Import repos
           </button>
         </div>
+      </header>
 
-        {repos.length > 0 && (
-          <div className="mt-4 space-y-3">
-            <ul className="max-h-64 divide-y divide-[#232834] overflow-y-auto rounded border border-[#232834] bg-[#090b0e]">
-              {repos.map((r) => {
-                const alreadyConnected = connectedRepoIds.has(r.id);
-                const mode = selectedIds[r.id];
-                return (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                    <label className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        disabled={alreadyConnected}
-                        checked={Boolean(mode) || alreadyConnected}
-                        onChange={() => toggleRepoSelect(r.id)}
-                        className="h-4 w-4 accent-emerald-500"
-                      />
-                      <span className={alreadyConnected ? 'text-gray-500' : 'text-gray-200'}>
-                        {r.fullName}
-                      </span>
-                      <span className="font-mono text-[11px] text-gray-500">
-                        {r.private ? 'private' : 'public'} · {r.defaultBranch}
-                      </span>
-                    </label>
-                    {alreadyConnected ? (
-                      <span className="font-mono text-[11px] text-emerald-400">connected</span>
-                    ) : mode ? (
-                      <select
-                        value={mode}
-                        onChange={(e) =>
-                          setSelectedIds((prev) => ({
-                            ...prev,
-                            [r.id]: e.target.value as 'showcase' | 'backup_only',
-                          }))
-                        }
-                        className="rounded border border-[#232834] bg-[#11141a] px-2 py-1 font-mono text-xs text-gray-200"
-                      >
-                        <option value="showcase">Showcase + Backup</option>
-                        <option value="backup_only">Backup Only</option>
-                      </select>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
+      {(error || message) && (
+        <div className="mt-5 space-y-2">
+          {error && (
+            <p role="alert" className="border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-[10px] text-danger">
+              {error}
+            </p>
+          )}
+          {message && (
+            <p className="border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[10px] text-emerald">{message}</p>
+          )}
+        </div>
+      )}
 
-            {Object.keys(selectedIds).length > 0 && (
-              <button
-                type="button"
-                disabled={importing}
-                onClick={handleBulkImport}
-                className="min-h-[42px] rounded bg-emerald-500 px-4 py-2 font-mono text-xs font-semibold text-black hover:bg-emerald-400 disabled:opacity-50"
-              >
-                {importing ? 'Importing…' : `Import ${Object.keys(selectedIds).length} Selected Repo(s)`}
-              </button>
+      {/* Stats */}
+      <dl className="mt-8 grid gap-px overflow-hidden border border-console-line bg-console-line sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Connected repos" value={projects.length} note="all tracked" />
+        <Stat label="Published projects" value={stats.published} note={`${projects.length - stats.published} still drafts`} tone={stats.published === 0 ? 'amber' : 'emerald'} />
+        <Stat label="Healthy backups" value={stats.healthy} note={`${stats.avgComplete}% avg. complete`} tone="emerald" />
+        <Stat label="Failed backups" value={stats.failed} note={stats.failed === 0 ? 'none in 30 days' : 'needs attention'} tone={stats.failed > 0 ? 'danger' : 'dim'} />
+      </dl>
+
+      {/* Volume + importer */}
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <section aria-labelledby="volume-heading" className="border border-console-line bg-console p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="volume-heading" className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">
+              Latest backup volume / by repository
+            </h2>
+            <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-emerald">
+              {stats.total > 0 && stats.withSnap[0] ? pct(stats.withSnap[0].bytes, stats.total) : 0}% in{' '}
+              {stats.withSnap[0]?.title ?? '—'}
+            </span>
+          </div>
+
+          <p className="mt-4 font-display text-[2.6rem] leading-none text-console-text">
+            {formatBytes(stats.total)}
+          </p>
+          <p className="mt-1 font-mono text-[8.5px] uppercase tracking-[0.14em] text-console-dim">
+            Across {stats.withSnap.length} repositories with a stored bundle
+          </p>
+
+          <div className="mt-6">
+            {stats.withSnap.length === 0 ? (
+              <p className="border border-dashed border-console-line px-4 py-6 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-console-dim">
+                No stored bundles yet
+              </p>
+            ) : (
+              <>
+                <div className="flex h-[22px] w-full overflow-hidden" role="img" aria-label="Storage volume by repository">
+                  {stats.withSnap.map((repo, i) => (
+                    <span
+                      key={repo.title}
+                      className={i === 0 ? 'bg-accent' : i === 1 ? 'bg-[#4A453E]' : i === 2 ? 'bg-[#6E685D]' : i === 3 ? 'bg-[#8C8579]' : 'bg-[#A79D8A]'}
+                      style={{ width: `${(repo.bytes / stats.total) * 100}%` }}
+                      title={`${repo.title} — ${formatBytes(repo.bytes)}`}
+                    />
+                  ))}
+                </div>
+                <div className="mt-2 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.12em] text-console-dim">
+                  <span>{stats.withSnap[0]?.title} {pct(stats.withSnap[0]?.bytes ?? 0, stats.total)}%</span>
+                  <span>
+                    {stats.withSnap.length - 1} other {stats.withSnap.length - 1 === 1 ? 'repository' : 'repositories'} ·{' '}
+                    {formatBytes(stats.total - (stats.withSnap[0]?.bytes ?? 0))}
+                  </span>
+                </div>
+              </>
             )}
           </div>
-        )}
-      </section>
+        </section>
 
-      <AdminRepoTable
-        projects={projects}
-        busyId={busyId}
-        onToggleVisibility={handleToggleVisibility}
-        onSyncNow={handleSyncNow}
-        onDownloadLatest={handleDownloadLatest}
-        onDeleteProject={handleDeleteProject}
-      />
+        <section aria-labelledby="importer-heading" className="border border-console-line bg-console p-5">
+          <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-emerald">Smart importer</p>
+          <h2 id="importer-heading" className="mt-3 font-display text-[1.9rem] leading-tight text-console-text">
+            Pull repos, not forms.
+          </h2>
+          <p className="mt-2 text-[13px] leading-relaxed text-console-muted">
+            Reads README, stack, languages and images on import, then backs up the default branch.
+          </p>
+          <button
+            type="button"
+            onClick={handleLoadRepos}
+            className="mt-5 min-h-[38px] w-full border border-console-line bg-console-elevated px-4 py-2 font-mono text-[10px] uppercase tracking-[0.1em] text-console-text transition-colors hover:border-emerald/50"
+          >
+            Load GitHub App repos
+          </button>
+
+          {repos.length > 0 && (
+            <div className="mt-4">
+              <ul className="max-h-56 divide-y divide-console-line overflow-y-auto border border-console-line">
+                {repos.map((repo) => {
+                  const connected = connectedRepoIds.has(repo.id);
+                  const mode = selectedIds[repo.id];
+                  return (
+                    <li key={repo.id} className="flex items-center justify-between gap-2 px-2.5 py-2">
+                      <label className="flex min-w-0 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          disabled={connected}
+                          checked={Boolean(mode) || connected}
+                          onChange={() => toggleRepoSelect(repo.id)}
+                          className="h-3.5 w-3.5 accent-emerald"
+                        />
+                        <span className="truncate font-mono text-[9.5px] text-console-muted">
+                          {repo.fullName}
+                        </span>
+                      </label>
+                      {connected ? (
+                        <span className="shrink-0 font-mono text-[8px] uppercase tracking-[0.1em] text-emerald">on</span>
+                      ) : mode ? (
+                        <select
+                          value={mode}
+                          onChange={(e) =>
+                            setSelectedIds((prev) => ({
+                              ...prev,
+                              [repo.id]: e.target.value as 'showcase' | 'backup_only',
+                            }))
+                          }
+                          className="shrink-0 border border-console-line bg-console px-1 py-0.5 font-mono text-[8px] text-console-muted"
+                          aria-label={`Import mode for ${repo.fullName}`}
+                        >
+                          <option value="showcase">Showcase</option>
+                          <option value="backup_only">Backup only</option>
+                        </select>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {Object.keys(selectedIds).length > 0 && (
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={handleBulkImport}
+                  className="mt-3 min-h-[36px] w-full rounded-[2px] bg-emerald px-3 py-2 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-console-bg disabled:opacity-50"
+                >
+                  {importing ? 'Importing…' : `Import ${Object.keys(selectedIds).length} selected`}
+                </button>
+              )}
+            </div>
+          )}
+
+          <p className="mt-4 font-mono text-[8px] uppercase tracking-[0.14em] text-console-dim">
+            {projects.length} of {repos.length || projects.length} already connected
+          </p>
+        </section>
+      </div>
+
+      {/* Repositories */}
+      <section id="repositories" aria-labelledby="repos-heading" className="mt-8">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 pb-3">
+          <h2 id="repos-heading" className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">
+            Repositories
+          </h2>
+          <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-console-dim">
+            {projects.length} total ·{' '}
+            {projects.filter((p) => p.visibility === 'public').length} public ·{' '}
+            {projects.filter((p) => p.publishState === 'published').length} published
+          </p>
+        </div>
+        <AdminRepoTable
+          projects={projects}
+          busyId={busyId}
+          onToggleVisibility={handleToggleVisibility}
+          onSyncNow={handleSyncNow}
+          onDownloadLatest={handleDownloadLatest}
+          onDeleteProject={handleDeleteProject}
+        />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[8px] uppercase tracking-[0.12em] text-console-dim">
+          <span>
+            Showing {projects.length} of {projects.length} repositories
+          </span>
+          <Link href="/admin/snapshots" className="text-emerald transition-colors hover:text-console-text">
+            Snapshot ledger →
+          </Link>
+        </div>
+      </section>
     </main>
   );
+}
+
+function Stat({
+  label,
+  value,
+  note,
+  tone = 'text',
+}: {
+  label: string;
+  value: number;
+  note: string;
+  tone?: 'text' | 'emerald' | 'amber' | 'danger' | 'dim';
+}) {
+  const toneClass =
+    tone === 'emerald'
+      ? 'text-emerald'
+      : tone === 'amber'
+        ? 'text-amber'
+        : tone === 'danger'
+          ? 'text-danger'
+          : tone === 'dim'
+            ? 'text-console-muted'
+            : 'text-console-text';
+  return (
+    <div className="bg-console p-4">
+      <dt className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-console-dim">{label}</dt>
+      <dd className={`mt-2 font-display text-[2.1rem] leading-none ${toneClass}`}>{value}</dd>
+      <dd className="mt-2 font-mono text-[8.5px] uppercase tracking-[0.12em] text-console-dim">{note}</dd>
+    </div>
+  );
+}
+
+function pct(part: number, total: number): number {
+  if (!total) return 0;
+  return Math.round((part / total) * 1000) / 10;
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes) return '0 KB';
+  const mb = bytes / 1_000_000;
+  if (mb >= 1) return `${mb.toFixed(1)} MB`;
+  return `${Math.round(bytes / 1000)} KB`;
 }

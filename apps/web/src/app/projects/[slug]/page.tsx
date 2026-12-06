@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Markdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
+import { ProjectPlate } from '@/components/ProjectPlate';
+import { SiteFooter } from '@/components/SiteFooter';
+import { SiteHeader } from '@/components/SiteHeader';
 import { fetchPublicManifest } from '@/lib/api';
 
 export const revalidate = 300;
@@ -16,10 +19,11 @@ export async function generateMetadata({
   const { slug } = await params;
   const manifest = await fetchPublicManifest();
   const project = manifest.projects.find((p) => p.slug === slug);
-  if (!project) return { title: 'Project Not Found' };
+  if (!project) return { title: 'Project not found' };
 
   const title = project.seoTitle || `${project.title} — ${manifest.site.ownerName}`;
   const description = project.seoDescription || project.tagline || project.summary;
+  const image = project.coverMedia?.url || manifest.site.ogImageUrl;
   return {
     title,
     description,
@@ -27,10 +31,18 @@ export async function generateMetadata({
       title,
       description,
       type: 'article',
-      images: project.coverMedia ? [{ url: project.coverMedia.url }] : [],
+      images: image ? [{ url: image }] : [],
     },
   };
 }
+
+const SECTION_LABELS: Record<string, string> = {
+  problem: 'Problem',
+  approach: 'Approach',
+  architecture: 'Architecture',
+  outcome: 'Outcome',
+  custom: 'Note',
+};
 
 export default async function ProjectDetailPage({
   params,
@@ -39,12 +51,15 @@ export default async function ProjectDetailPage({
 }) {
   const { slug } = await params;
   const manifest = await fetchPublicManifest();
+  const { site } = manifest;
   const idx = manifest.projects.findIndex((p) => p.slug === slug);
   if (idx === -1) notFound();
 
   const project = manifest.projects[idx]!;
-  const prevProject = idx > 0 ? manifest.projects[idx - 1] : null;
-  const nextProject = idx < manifest.projects.length - 1 ? manifest.projects[idx + 1] : null;
+  const nextProject = manifest.projects[(idx + 1) % manifest.projects.length] ?? null;
+  const totalLangBytes = project.repoFacts
+    ? Object.values(project.repoFacts.languages).reduce((a, b) => a + b, 0)
+    : 0;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -52,228 +67,343 @@ export default async function ProjectDetailPage({
     name: project.title,
     description: project.tagline || project.summary,
     codeRepository: project.repoUrl ?? undefined,
-    author: { '@type': 'Person', name: manifest.site.ownerName },
+    author: { '@type': 'Person', name: site.ownerName },
     dateModified: project.updatedAt,
   };
 
-  const totalLangBytes = project.repoFacts
-    ? Object.values(project.repoFacts.languages).reduce((a, b) => a + b, 0)
-    : 0;
+  const hasBody = project.sections.length > 0 || Boolean(project.contentMd);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <nav aria-label="Breadcrumb" className="mb-8 font-mono text-xs">
-        <Link href="/" className="text-emerald-400 hover:underline">
-          ← cd ~/portfolio
-        </Link>
-      </nav>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <SiteHeader site={site} active="work" />
 
-      <main id="main-content" className="space-y-10">
-        <header className="border-b border-[#232834] pb-8">
-          <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-gray-400">
-            <span>{project.category}</span>
-            <span>·</span>
-            <span className="text-emerald-400">{project.status}</span>
-            {project.role && (
-              <>
-                <span>·</span>
-                <span>{project.role}</span>
-              </>
-            )}
-            {(project.startedOn || project.endedOn) && (
-              <>
-                <span>·</span>
-                <span>{[project.startedOn, project.endedOn || 'Present'].filter(Boolean).join(' → ')}</span>
-              </>
-            )}
-          </div>
-
-          <h1 className="mt-3 text-3xl font-bold tracking-tight text-gray-50 sm:text-4xl">
-            {project.title}
-          </h1>
-          {(project.tagline || project.summary) && (
-            <p className="mt-3 text-lg text-gray-300">{project.tagline || project.summary}</p>
-          )}
-
-          <div className="mt-6 flex flex-wrap gap-3 font-mono text-xs">
-            {project.liveUrl && (
-              <a
-                href={project.liveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] items-center rounded bg-emerald-500 px-3.5 py-2 font-semibold text-black hover:bg-emerald-400"
-              >
-                Live Deployment ↗
-              </a>
-            )}
-            {project.repoUrl && (
-              <a
-                href={project.repoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] items-center rounded border border-[#232834] bg-[#11141a] px-3.5 py-2 text-gray-200 hover:border-emerald-500/50"
-              >
-                Source Repository ↗
-              </a>
-            )}
-            {project.demoVideoUrl && (
-              <a
-                href={project.demoVideoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] items-center rounded border border-[#232834] bg-[#11141a] px-3.5 py-2 text-gray-200 hover:border-emerald-500/50"
-              >
-                Demo Video ↗
-              </a>
-            )}
-            {project.docsUrl && (
-              <a
-                href={project.docsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] items-center rounded border border-[#232834] bg-[#11141a] px-3.5 py-2 text-gray-200 hover:border-emerald-500/50"
-              >
-                Documentation ↗
-              </a>
-            )}
-          </div>
-
-          {project.techStack.length > 0 && (
-            <ul className="mt-6 flex flex-wrap gap-2" aria-label="Technologies used">
-              {project.techStack.map((tech) => (
-                <li
-                  key={tech}
-                  className="rounded border border-[#232834] bg-[#11141a] px-2.5 py-1 font-mono text-xs text-gray-300"
-                >
-                  {tech}
-                </li>
-              ))}
-            </ul>
-          )}
-        </header>
-
-        {/* Metrics Strip */}
-        {project.metrics.length > 0 && (
-          <dl className="grid gap-4 sm:grid-cols-3">
-            {project.metrics.map((m) => (
-              <div key={m.id} className="rounded-lg border border-[#232834] bg-[#11141a] p-4">
-                <dt className="font-mono text-[11px] uppercase tracking-wider text-gray-400">
-                  {m.label}
-                </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold text-emerald-400">{m.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-
-        {/* Repo Facts */}
-        {project.repoFacts && totalLangBytes > 0 && (
-          <section className="rounded-lg border border-[#232834] bg-[#11141a] p-4 font-mono text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-gray-400">
-              <span>github.telemetry</span>
-              <span>
-                ★ {project.repoFacts.stars} · forks {project.repoFacts.forks}
-                {project.repoFacts.license ? ` · ${project.repoFacts.license}` : ''}
-              </span>
+      <main id="main-content">
+        <article>
+          <header className="border-b border-rule">
+            <div className="mx-auto max-w-[1280px] px-5 pt-8 sm:px-10 lg:px-20">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+                <Link href="/" className="transition-colors hover:text-accent">
+                  Work
+                </Link>
+                <span aria-hidden="true">/</span>
+                <span className="text-secondary">{project.category || 'Engineering'}</span>
+              </nav>
+              <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.18em] text-accent">
+                Case study / {String(idx + 1).padStart(2, '0')}
+              </p>
             </div>
-            <div className="mt-3 flex flex-wrap gap-3 text-gray-300">
-              {Object.entries(project.repoFacts.languages)
-                .slice(0, 5)
-                .map(([lang, bytes]) => (
-                  <span key={lang}>
-                    {lang} {Math.round((bytes / totalLangBytes) * 100)}%
-                  </span>
-                ))}
-            </div>
-          </section>
-        )}
 
-        {/* Media Gallery */}
-        {project.media.length > 0 && (
-          <section aria-label="Project media" className="grid gap-6 sm:grid-cols-2">
-            {project.media.map((asset) => (
-              <figure key={asset.id} className="overflow-hidden rounded-lg border border-[#232834] bg-[#11141a]">
-                {asset.mimeType.startsWith('image/') ? (
-                  <div className="relative aspect-video w-full bg-[#090b0e]">
+            <div className="mx-auto max-w-[1280px] px-5 pb-10 sm:px-10 lg:px-20">
+              <h1 className="mt-4 max-w-[18ch] font-display text-[clamp(3rem,7.4vw,5.6rem)] leading-[0.94] text-ink">
+                {project.title}
+              </h1>
+              {(project.tagline || project.summary) && (
+                <p className="mt-6 max-w-[56ch] text-lg leading-relaxed text-secondary">
+                  {project.tagline || project.summary}
+                </p>
+              )}
+
+              <dl className="mt-10 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-rule pt-6 sm:grid-cols-4">
+                <div>
+                  <dt className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">Discipline</dt>
+                  <dd className="mt-1.5 text-sm text-ink">{project.category || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">Scope</dt>
+                  <dd className="mt-1.5 text-sm text-ink">
+                    {project.role || (project.teamSize ? `Team of ${project.teamSize}` : 'Solo build')}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">Status</dt>
+                  <dd className="mt-1.5 text-sm text-ink">{project.status.replace('_', ' ')}</dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">Source</dt>
+                  <dd className="mt-1.5 text-sm">
+                    {project.repoUrl ? (
+                      <a
+                        href={project.repoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-accent underline decoration-1 underline-offset-4 hover:text-accent-hover"
+                      >
+                        GitHub ↗
+                      </a>
+                    ) : (
+                      <span className="text-muted">Private</span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-10 lg:px-20">
+              <figure className="overflow-hidden border border-rule">
+                {project.coverMedia ? (
+                  <div className="relative aspect-[1280/620] w-full">
                     <Image
-                      src={asset.url}
-                      alt={asset.altText || asset.filename}
+                      src={project.coverMedia.url}
+                      alt={project.coverMedia.altText || `${project.title} cover`}
                       fill
-                      sizes="(max-width: 768px) 100vw, 50vw"
+                      sizes="(max-width: 1280px) 100vw, 1280px"
                       className="object-cover"
+                      priority
                     />
                   </div>
                 ) : (
-                  <div className="p-4 text-sm">
-                    <a
-                      href={asset.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-mono text-emerald-400 hover:underline"
-                    >
-                      {asset.filename} ↗
-                    </a>
+                  <div className="aspect-[1280/620]">
+                    <ProjectPlate project={project} />
                   </div>
                 )}
-                {asset.caption && (
-                  <figcaption className="border-t border-[#232834] px-3 py-2 font-mono text-xs text-gray-400">
-                    {asset.caption}
-                  </figcaption>
-                )}
               </figure>
-            ))}
-          </section>
-        )}
+              <figcaption className="mt-2 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
+                <span>{project.coverMedia?.caption || 'Schematic plate — not live data'}</span>
+                <span>{project.category || 'Engineering'}</span>
+              </figcaption>
+            </div>
+          </header>
 
-        {/* Structured Case Study Sections */}
-        {project.sections.length > 0 ? (
-          <div className="space-y-8">
-            {project.sections.map((section) => (
-              <section key={section.id} className="border-t border-[#232834] pt-6">
-                <h2 className="font-mono text-sm font-semibold uppercase tracking-wider text-emerald-400">
-                  {section.title}
-                </h2>
-                <div className="prose prose-invert mt-3 max-w-none text-gray-300">
-                  <Markdown rehypePlugins={[rehypeSanitize]}>{section.bodyMd}</Markdown>
+          {project.metrics.length > 0 && (
+            <section aria-label="Project results" className="border-b border-rule">
+              <div className="mx-auto grid max-w-[1280px] gap-8 px-5 py-12 sm:grid-cols-3 sm:px-10 lg:px-20">
+                {project.metrics.map((metric) => (
+                  <div key={metric.id}>
+                    <p className="font-display text-[clamp(2.6rem,4.6vw,3.6rem)] leading-none text-ink">
+                      {metric.value}
+                    </p>
+                    <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+                      {metric.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div className="mx-auto max-w-[1280px] px-5 sm:px-10 lg:px-20">
+            {project.sections.length > 0 ? (
+              <div>
+                {project.sections.map((section, i) => (
+                  <section
+                    key={section.id}
+                    className="grid gap-6 border-b border-rule py-12 md:grid-cols-[220px_minmax(0,1fr)] md:gap-16 md:py-16"
+                  >
+                    <div>
+                      <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-accent">
+                        {String(i + 1).padStart(2, '0')} — {SECTION_LABELS[section.kind] ?? section.kind}
+                      </p>
+                    </div>
+                    <div>
+                      <h2 className="font-display text-[clamp(1.8rem,3vw,2.4rem)] leading-tight text-ink">
+                        {section.title}
+                      </h2>
+                      <div className="editorial-copy mt-5">
+                        <Markdown rehypePlugins={[rehypeSanitize]}>{section.bodyMd}</Markdown>
+                      </div>
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : project.contentMd ? (
+              <section className="border-b border-rule py-12 md:py-16">
+                <div className="editorial-copy max-w-[72ch]">
+                  <Markdown rehypePlugins={[rehypeSanitize]}>{project.contentMd}</Markdown>
                 </div>
               </section>
-            ))}
-          </div>
-        ) : (
-          project.contentMd && (
-            <article className="prose prose-invert max-w-none text-gray-300">
-              <Markdown rehypePlugins={[rehypeSanitize]}>{project.contentMd}</Markdown>
-            </article>
-          )
-        )}
+            ) : (
+              <section className="border-b border-rule py-12 md:py-16">
+                <div className="border border-rule bg-surface p-8">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">Case study in progress</p>
+                  <p className="mt-3 font-display text-2xl italic text-secondary">
+                    The write-up for this project is not published yet.
+                  </p>
+                  <p className="mt-2 max-w-prose text-sm text-secondary">
+                    The summary above is what exists today. Sections are added from the owner console.
+                  </p>
+                </div>
+              </section>
+            )}
 
-        {/* Prev / Next Navigation */}
-        {(prevProject || nextProject) && (
-          <nav
-            aria-label="Project navigation"
-            className="flex flex-wrap justify-between gap-4 border-t border-[#232834] pt-6 font-mono text-xs"
-          >
-            <div>
-              {prevProject && (
-                <Link href={`/projects/${prevProject.slug}`} className="text-gray-400 hover:text-emerald-400">
-                  ← {prevProject.title}
-                </Link>
-              )}
-            </div>
-            <div>
-              {nextProject && (
-                <Link href={`/projects/${nextProject.slug}`} className="text-gray-400 hover:text-emerald-400">
-                  {nextProject.title} →
-                </Link>
-              )}
-            </div>
-          </nav>
-        )}
+            {/* Stack */}
+            {(project.techStack.length > 0 || (project.repoFacts && totalLangBytes > 0)) && (
+              <section aria-labelledby="stack-heading" className="grid gap-6 border-b border-rule py-12 md:grid-cols-[220px_minmax(0,1fr)] md:gap-16">
+                <div>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-accent">Stack</p>
+                </div>
+                <div>
+                  <h2 id="stack-heading" className="font-display text-3xl leading-tight text-ink">
+                    Tools, not badges.
+                  </h2>
+                  {project.techStack.length > 0 && (
+                    <ul className="mt-6 grid gap-x-10 gap-y-3 sm:grid-cols-2" aria-label="Technologies used">
+                      {project.techStack.map((tech) => (
+                        <li key={tech} className="flex items-center justify-between border-b border-rule/70 pb-2 font-mono text-[10px] uppercase tracking-[0.1em] text-secondary">
+                          <span>{tech}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {project.repoFacts && totalLangBytes > 0 && (
+                    <div className="mt-8">
+                      <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">
+                        Language mix · from repo metadata
+                      </p>
+                      <div className="mt-3 flex h-2 w-full overflow-hidden border border-rule" aria-hidden="true">
+                        {Object.entries(project.repoFacts.languages)
+                          .sort((a, b) => b[1] - a[1])
+                          .slice(0, 5)
+                          .map(([lang, bytes], i) => (
+                            <span
+                              key={lang}
+                              className={i === 0 ? 'bg-accent' : i === 1 ? 'bg-ink' : i === 2 ? 'bg-open' : 'bg-muted'}
+                              style={{ width: `${(bytes / totalLangBytes) * 100}%` }}
+                            />
+                          ))}
+                      </div>
+                      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[8.5px] uppercase tracking-[0.1em] text-secondary">
+                        {Object.entries(project.repoFacts.languages)
+                          .sort((a, b) => b[1] - a[1])
+                          .slice(0, 5)
+                          .map(([lang, bytes]) => (
+                            <li key={lang}>
+                              {lang} {Math.round((bytes / totalLangBytes) * 100)}%
+                            </li>
+                          ))}
+                      </ul>
+                      <p className="mt-4 font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">
+                        ★ {project.repoFacts.stars} · forks {project.repoFacts.forks}
+                        {project.repoFacts.license ? ` · ${project.repoFacts.license}` : ''}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* Media */}
+            {project.media.length > 0 && (
+              <section aria-label="Project media" className="grid gap-8 border-b border-rule py-12 sm:grid-cols-2">
+                {project.media.map((asset) => (
+                  <figure key={asset.id}>
+                    {asset.mimeType.startsWith('image/') ? (
+                      <div className="relative aspect-[3/2] w-full overflow-hidden border border-rule bg-sand">
+                        <Image
+                          src={asset.url}
+                          alt={asset.altText || asset.filename}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 50vw"
+                          className="object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <a
+                        href={asset.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block border border-rule bg-surface p-5 font-mono text-[10px] uppercase tracking-[0.12em] text-accent"
+                      >
+                        {asset.filename} ↗
+                      </a>
+                    )}
+                    {asset.caption && (
+                      <figcaption className="mt-2 font-mono text-[8.5px] uppercase tracking-[0.14em] text-muted">
+                        {asset.caption}
+                      </figcaption>
+                    )}
+                  </figure>
+                ))}
+              </section>
+            )}
+
+            {/* Source */}
+            <section className="grid gap-6 border-b border-rule py-12 md:grid-cols-[220px_minmax(0,1fr)] md:gap-16">
+              <div>
+                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-accent">Source</p>
+              </div>
+              <div>
+                <h2 className="font-display text-3xl leading-tight text-ink">
+                  {project.repoUrl ? 'The code is public.' : 'The code is private.'}
+                </h2>
+                <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-secondary">
+                  {project.repoUrl
+                    ? 'Read the code, open an issue, or check the history.'
+                    : 'This repository is not published. The write-up above is the public record.'}
+                </p>
+                <div className="mt-5 flex flex-wrap gap-3">
+                  {project.repoUrl && (
+                    <a
+                      href={project.repoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] items-center rounded-[2px] border border-rule px-4 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink transition-colors hover:border-ink"
+                    >
+                      {project.repoUrl.replace('https://github.com/', 'github.com/')} ↗
+                    </a>
+                  )}
+                  {project.liveUrl && (
+                    <a
+                      href={project.liveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] items-center rounded-[2px] bg-ink px-4 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-paper transition-colors hover:bg-accent"
+                    >
+                      Live deployment ↗
+                    </a>
+                  )}
+                  {project.docsUrl && (
+                    <a
+                      href={project.docsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] items-center rounded-[2px] border border-rule px-4 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink transition-colors hover:border-ink"
+                    >
+                      Documentation ↗
+                    </a>
+                  )}
+                  {project.demoVideoUrl && (
+                    <a
+                      href={project.demoVideoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] items-center rounded-[2px] border border-rule px-4 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink transition-colors hover:border-ink"
+                    >
+                      Demo ↗
+                    </a>
+                  )}
+                </div>
+                {!hasBody && (
+                  <p className="mt-4 font-mono text-[8.5px] uppercase tracking-[0.14em] text-muted">
+                    No long-form case study published
+                  </p>
+                )}
+              </div>
+            </section>
+          </div>
+
+          {nextProject && nextProject.id !== project.id && (
+            <Link
+              href={`/projects/${nextProject.slug}`}
+              className="group block bg-ink text-paper transition-colors hover:bg-[#1c1915]"
+            >
+              <div className="mx-auto flex max-w-[1280px] flex-wrap items-end justify-between gap-6 px-5 py-12 sm:px-10 lg:px-20">
+                <div>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/50">Next case study</p>
+                  <p className="mt-3 font-display text-[clamp(2rem,4.2vw,3rem)] leading-none">
+                    {nextProject.title}
+                  </p>
+                </div>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent-soft transition-transform group-hover:translate-x-1">
+                  Read case study →
+                </span>
+              </div>
+            </Link>
+          )}
+        </article>
       </main>
-    </div>
+
+      <SiteFooter site={site} />
+    </>
   );
 }

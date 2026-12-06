@@ -3,14 +3,19 @@ import { asc, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   confirmMediaSchema,
+  confirmSiteMediaSchema,
   connectProjectSchema,
   createPostSchema,
   presignMediaSchema,
+  presignSiteMediaSchema,
+  siteMediaKindSchema,
   updatePostSchema,
   updateProjectSchema,
   updateSiteSettingsSchema,
+  type AdminMediaRowDTO,
   type AdminPostDTO,
   type AdminProjectDTO,
+  type AdminSnapshotRowDTO,
   type AvailabilityStatus,
   type BackupSnapshotDTO,
   type MediaAssetDTO,
@@ -21,6 +26,7 @@ import {
   type PublishState,
   type RepoMetadataDTO,
   type SectionKind,
+  type SiteMediaKind,
 } from '@portfolio/shared';
 import type { Database } from '../db/index.js';
 import {
@@ -76,7 +82,8 @@ function mapMedia(row: typeof mediaAssets.$inferSelect, storage: StorageClient):
 
 function mapProject(
   row: typeof projects.$inferSelect,
-  latestSnapshot: typeof backupSnapshots.$inferSelect | null
+  latestSnapshot: typeof backupSnapshots.$inferSelect | null,
+  extras: { hasCover?: boolean; snapshotCount?: number; sectionCount?: number } = {}
 ): AdminProjectDTO {
   return {
     id: row.id,
@@ -108,6 +115,9 @@ function mapProject(
     trackedBranches: row.trackedBranches,
     retentionLimit: row.retentionLimit,
     latestSnapshot: latestSnapshot ? mapSnapshot(latestSnapshot) : null,
+    hasCover: extras.hasCover ?? false,
+    snapshotCount: extras.snapshotCount ?? 0,
+    sectionCount: extras.sectionCount ?? 0,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -128,6 +138,22 @@ function mapPost(row: typeof posts.$inferSelect): AdminPostDTO {
   };
 }
 
+/** Patch shape for the identity asset columns on `site_settings`. */
+function siteMediaPatch(
+  kind: SiteMediaKind,
+  key: string
+): { avatarObjectKey: string } | { resumeObjectKey: string } | { ogImageObjectKey: string } {
+  if (kind === 'avatar') return { avatarObjectKey: key };
+  if (kind === 'resume') return { resumeObjectKey: key };
+  return { ogImageObjectKey: key };
+}
+
+function siteMediaColumn(kind: SiteMediaKind): 'avatarObjectKey' | 'resumeObjectKey' | 'ogImageObjectKey' {
+  if (kind === 'avatar') return 'avatarObjectKey';
+  if (kind === 'resume') return 'resumeObjectKey';
+  return 'ogImageObjectKey';
+}
+
 export async function registerAdminRoutes(
   app: FastifyInstance,
   db: Database,
@@ -140,6 +166,21 @@ export async function registerAdminRoutes(
       await requireOwnerSession(request, reply);
     }
   });
+
+  /** Keep the frozen public snapshot consistent when media changes on a live project. */
+  async function refreshPublishedSnapshot(proj: typeof projects.$inferSelect): Promise<void> {
+    const [assets, sections, metrics, metaRows] = await Promise.all([
+      db.select().from(mediaAssets).where(eq(mediaAssets.projectId, proj.id)),
+      db.select().from(projectSections).where(eq(projectSections.projectId, proj.id)),
+      db.select().from(projectMetrics).where(eq(projectMetrics.projectId, proj.id)),
+      db.select().from(repoMetadata).where(eq(repoMetadata.projectId, proj.id)),
+    ]);
+    const snapshot = buildPublicProjectFromRows(proj, assets, sections, metrics, metaRows[0], storage);
+    await db
+      .update(projects)
+      .set({ publishedSnapshot: snapshot, updatedAt: new Date() })
+      .where(eq(projects.id, proj.id));
+  }
 
   app.get('/api/admin/github/repos', async (_request, reply) => {
     try {
@@ -220,7 +261,10 @@ export async function registerAdminRoutes(
       contactLinks: settings?.contactLinks ?? [],
       seoTitle: settings?.seoTitle ?? '',
       seoDescription: settings?.seoDescription ?? '',
-      themeAccent: settings?.themeAccent ?? '#10b981',
+      themeAccent: settings?.themeAccent ?? '#C13822',
+      avatarUrl: settings?.avatarObjectKey ? storage.getPublicUrl(settings.avatarObjectKey) : '',
+      resumeUrl: settings?.resumeObjectKey ? storage.getPublicUrl(settings.resumeObjectKey) : '',
+      ogImageUrl: settings?.ogImageObjectKey ? storage.getPublicUrl(settings.ogImageObjectKey) : '',
       updatedAt: (settings?.updatedAt ?? new Date()).toISOString(),
       githubInstallationId: owner?.githubInstallationId ?? null,
     };
@@ -266,24 +310,138 @@ export async function registerAdminRoutes(
       seoTitle: updated!.seoTitle,
       seoDescription: updated!.seoDescription,
       themeAccent: updated!.themeAccent,
+      avatarUrl: updated!.avatarObjectKey ? storage.getPublicUrl(updated!.avatarObjectKey) : '',
+      resumeUrl: updated!.resumeObjectKey ? storage.getPublicUrl(updated!.resumeObjectKey) : '',
+      ogImageUrl: updated!.ogImageObjectKey ? storage.getPublicUrl(updated!.ogImageObjectKey) : '',
       updatedAt: updated!.updatedAt.toISOString(),
     };
   });
 
+  // --- Site identity assets (portrait, résumé, social preview) -----------------
+
+  app.post('/api/admin/site-media/presign', async (request, reply) => {
+    const parsed = presignSiteMediaSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+    const { kind, mimeType, sizeBytes } = parsed.data;
+    if (kind === 'resume' && mimeType !== 'application/pdf') {
+      return reply.code(400).send({ error: 'A résumé must be uploaded as a PDF.' });
+    }
+    if (kind !== 'resume' && !mimeType.startsWith('image/')) {
+      return reply.code(400).send({ error: 'Portrait and social preview must be images.' });
+    }
+
+    const objectKey = `public-media/site/${kind}/${crypto.randomUUID()}`;
+    const uploadUrl = await storage.createPresignedPutUrl(objectKey, mimeType, sizeBytes);
+    return { uploadUrl, objectKey };
+  });
+
+  app.post('/api/admin/site-media', async (request, reply) => {
+    const parsed = confirmSiteMediaSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+    const { kind, objectKey } = parsed.data;
+    if (!objectKey.startsWith(`public-media/site/${kind}/`)) {
+      return reply.code(400).send({ error: 'Object key does not match the requested asset kind.' });
+    }
+
+    const head = await storage.headObject(objectKey);
+    if (!head.exists) {
+      return reply.code(400).send({ error: 'Uploaded asset not found in storage' });
+    }
+
+    const [settings] = await db.select().from(siteSettings).where(eq(siteSettings.id, 1));
+    const previousKey = settings?.[siteMediaColumn(kind)] ?? '';
+
+    const [updated] = await db
+      .insert(siteSettings)
+      .values({ id: 1, ...siteMediaPatch(kind, objectKey), updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: siteSettings.id,
+        set: { ...siteMediaPatch(kind, objectKey), updatedAt: new Date() },
+      })
+      .returning();
+
+    if (previousKey && previousKey !== objectKey) {
+      await storage.deleteObject(previousKey).catch(() => undefined);
+    }
+    await publishAndRevalidate(db, storage, []);
+
+    return {
+      kind,
+      url: storage.getPublicUrl(objectKey),
+      updatedAt: updated!.updatedAt.toISOString(),
+    };
+  });
+
+  app.delete('/api/admin/site-media/:kind', async (request, reply) => {
+    const parsed = siteMediaKindSchema.safeParse((request.params as { kind: string }).kind);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Unknown asset kind.' });
+    }
+    const kind = parsed.data;
+
+    const [settings] = await db.select().from(siteSettings).where(eq(siteSettings.id, 1));
+    const previousKey = settings?.[siteMediaColumn(kind)] ?? '';
+
+    const [updated] = await db
+      .insert(siteSettings)
+      .values({ id: 1, ...siteMediaPatch(kind, ''), updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: siteSettings.id,
+        set: { ...siteMediaPatch(kind, ''), updatedAt: new Date() },
+      })
+      .returning();
+
+    if (previousKey) {
+      await storage.deleteObject(previousKey).catch(() => undefined);
+    }
+    await publishAndRevalidate(db, storage, []);
+
+    return { ok: true, kind, updatedAt: updated!.updatedAt.toISOString() };
+  });
+
   app.get('/api/admin/projects', async () => {
-    const [rows, allSnapshots] = await Promise.all([
+    const [rows, allSnapshots, mediaRows, sectionRows] = await Promise.all([
       db.select().from(projects).orderBy(asc(projects.sortOrder), desc(projects.updatedAt)),
       db.select().from(backupSnapshots).orderBy(desc(backupSnapshots.createdAt)),
+      db
+        .select({
+          projectId: mediaAssets.projectId,
+          role: mediaAssets.role,
+          isPublicCover: mediaAssets.isPublicCover,
+        })
+        .from(mediaAssets),
+      db.select({ projectId: projectSections.projectId }).from(projectSections),
     ]);
 
     const latestByProject = new Map<string, typeof backupSnapshots.$inferSelect>();
+    const snapshotCountByProject = new Map<string, number>();
     for (const snap of allSnapshots) {
       if (!latestByProject.has(snap.projectId)) {
         latestByProject.set(snap.projectId, snap);
       }
+      snapshotCountByProject.set(snap.projectId, (snapshotCountByProject.get(snap.projectId) ?? 0) + 1);
     }
 
-    return rows.map((row) => mapProject(row, latestByProject.get(row.id) ?? null));
+    const projectsWithCover = new Set(
+      mediaRows.filter((m) => m.isPublicCover || m.role === 'cover').map((m) => m.projectId)
+    );
+
+    const sectionCountByProject = new Map<string, number>();
+    for (const section of sectionRows) {
+      sectionCountByProject.set(section.projectId, (sectionCountByProject.get(section.projectId) ?? 0) + 1);
+    }
+
+    return rows.map((row) =>
+      mapProject(row, latestByProject.get(row.id) ?? null, {
+        hasCover: projectsWithCover.has(row.id),
+        snapshotCount: snapshotCountByProject.get(row.id) ?? 0,
+        sectionCount: sectionCountByProject.get(row.id) ?? 0,
+      })
+    );
   });
 
   app.post('/api/admin/projects', async (request, reply) => {
@@ -419,7 +577,11 @@ export async function registerAdminRoutes(
     }));
 
     return {
-      project: mapProject(row, snapshots[0] ?? null),
+      project: mapProject(row, snapshots[0] ?? null, {
+        hasCover: assets.some((asset) => asset.isPublicCover || asset.role === 'cover'),
+        snapshotCount: snapshots.length,
+        sectionCount: sections.length,
+      }),
       snapshots: snapshots.map(mapSnapshot),
       mediaAssets: assets.map((a) => mapMedia(a, storage)),
       sections: sectionDtos,
@@ -445,13 +607,15 @@ export async function registerAdminRoutes(
 
     if (existing.visibility !== nextVisibility) {
       const assets = await db.select().from(mediaAssets).where(eq(mediaAssets.projectId, id));
-      if (nextVisibility === 'public') {
+      // Only published projects are allowed to place media in the public bucket.
+      if (nextVisibility === 'public' && existing.publishState === 'published') {
         for (const asset of assets) {
+          if (asset.publicObjectKey) continue;
           const publicKey = `public-media/${id}/${asset.id}`;
           await storage.copyObject(asset.privateObjectKey, publicKey);
           await db.update(mediaAssets).set({ publicObjectKey: publicKey }).where(eq(mediaAssets.id, asset.id));
         }
-      } else {
+      } else if (nextVisibility === 'private') {
         await storage.deletePrefix(`public-media/${id}/`);
         await db.update(mediaAssets).set({ publicObjectKey: null }).where(eq(mediaAssets.projectId, id));
       }
@@ -515,6 +679,9 @@ export async function registerAdminRoutes(
     if (!proj) {
       return reply.code(404).send({ error: 'Project not found' });
     }
+    if (proj.visibility !== 'public') {
+      return reply.code(400).send({ error: 'Set the project visibility to public before publishing.' });
+    }
 
     const [assets, sections, metrics, metaRows] = await Promise.all([
       db.select().from(mediaAssets).where(eq(mediaAssets.projectId, id)),
@@ -523,18 +690,67 @@ export async function registerAdminRoutes(
       db.select().from(repoMetadata).where(eq(repoMetadata.projectId, id)),
     ]);
 
+    // Publishing is what promotes media into the public bucket, so a draft can
+    // never be fetched from public storage even if its media was uploaded earlier.
+    for (const asset of assets) {
+      if (asset.publicObjectKey) continue;
+      const publicKey = `public-media/${id}/${asset.id}`;
+      await storage.copyObject(asset.privateObjectKey, publicKey);
+      await db.update(mediaAssets).set({ publicObjectKey: publicKey }).where(eq(mediaAssets.id, asset.id));
+      asset.publicObjectKey = publicKey;
+    }
+
     const snapshot = buildPublicProjectFromRows(proj, assets, sections, metrics, metaRows[0], storage);
-    await db
+    const [updated] = await db
       .update(projects)
       .set({
         publishState: 'published',
         publishedSnapshot: snapshot,
         updatedAt: new Date(),
       })
-      .where(eq(projects.id, id));
+      .where(eq(projects.id, id))
+      .returning();
 
     await publishAndRevalidate(db, storage, [proj.slug]);
-    return { ok: true, publishedSnapshot: snapshot };
+    return {
+      ok: true,
+      project: mapProject(updated!, null, {
+        hasCover: assets.some((asset) => asset.isPublicCover || asset.role === 'cover'),
+        sectionCount: sections.length,
+      }),
+      publishedSnapshot: snapshot,
+    };
+  });
+
+  app.post('/api/admin/projects/:id/unpublish', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const [proj] = await db.select().from(projects).where(eq(projects.id, id));
+    if (!proj) {
+      return reply.code(404).send({ error: 'Project not found' });
+    }
+
+    // Withdraw the frozen public snapshot and remove its public media copies.
+    await storage.deletePrefix(`public-media/${id}/`);
+    await db.update(mediaAssets).set({ publicObjectKey: null }).where(eq(mediaAssets.projectId, id));
+
+    const [updated] = await db
+      .update(projects)
+      .set({ publishState: 'draft', publishedSnapshot: null, updatedAt: new Date() })
+      .where(eq(projects.id, id))
+      .returning();
+
+    await publishAndRevalidate(db, storage, [proj.slug]);
+
+    const [snapshots, assets, sections] = await Promise.all([
+      db.select().from(backupSnapshots).where(eq(backupSnapshots.projectId, id)).orderBy(desc(backupSnapshots.createdAt)),
+      db.select().from(mediaAssets).where(eq(mediaAssets.projectId, id)),
+      db.select().from(projectSections).where(eq(projectSections.projectId, id)),
+    ]);
+    return mapProject(updated!, snapshots[0] ?? null, {
+      hasCover: assets.some((asset) => asset.isPublicCover || asset.role === 'cover'),
+      snapshotCount: snapshots.length,
+      sectionCount: sections.length,
+    });
   });
 
   app.delete('/api/admin/projects/:id', async (request, reply) => {
@@ -602,7 +818,8 @@ export async function registerAdminRoutes(
     }
 
     let publicKey: string | null = null;
-    if (existing.visibility === 'public') {
+    const isLive = existing.visibility === 'public' && existing.publishState === 'published';
+    if (isLive) {
       publicKey = `public-media/${id}/${parsed.data.assetId}`;
       await storage.copyObject(parsed.data.objectKey, publicKey);
     }
@@ -624,7 +841,8 @@ export async function registerAdminRoutes(
       })
       .returning();
 
-    if (existing.visibility === 'public') {
+    if (isLive) {
+      await refreshPublishedSnapshot(existing);
       await publishAndRevalidate(db, storage, [existing.slug]);
     }
     return reply.code(201).send(mapMedia(created!, storage));
@@ -645,9 +863,44 @@ export async function registerAdminRoutes(
     await db.delete(mediaAssets).where(eq(mediaAssets.id, assetId));
 
     if (proj?.visibility === 'public') {
+      if (proj.publishState === 'published') {
+        await refreshPublishedSnapshot(proj);
+      }
       await publishAndRevalidate(db, storage, [proj.slug]);
     }
     return { ok: true };
+  });
+
+  app.get('/api/admin/snapshots', async () => {
+    const [rows, projectRows] = await Promise.all([
+      db.select().from(backupSnapshots).orderBy(desc(backupSnapshots.createdAt)),
+      db.select({ id: projects.id, title: projects.title, slug: projects.slug }).from(projects),
+    ]);
+    const byId = new Map(projectRows.map((p) => [p.id, p]));
+    return rows.map<AdminSnapshotRowDTO>((row) => {
+      const project = byId.get(row.projectId);
+      return {
+        ...mapSnapshot(row),
+        projectTitle: project?.title ?? 'Unknown project',
+        projectSlug: project?.slug ?? '',
+      };
+    });
+  });
+
+  app.get('/api/admin/media', async () => {
+    const [rows, projectRows] = await Promise.all([
+      db.select().from(mediaAssets).orderBy(desc(mediaAssets.createdAt)),
+      db.select({ id: projects.id, title: projects.title, slug: projects.slug }).from(projects),
+    ]);
+    const byId = new Map(projectRows.map((p) => [p.id, p]));
+    return rows.map<AdminMediaRowDTO>((row) => {
+      const project = byId.get(row.projectId);
+      return {
+        ...mapMedia(row, storage),
+        projectTitle: project?.title ?? 'Unknown project',
+        projectSlug: project?.slug ?? '',
+      };
+    });
   });
 
   app.get('/api/admin/snapshots/:snapshotId/download', async (request, reply) => {

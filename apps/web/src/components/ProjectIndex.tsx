@@ -5,95 +5,110 @@ import { useMemo, useState } from 'react';
 import type { PublicProjectDTO } from '@portfolio/shared';
 
 export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [selectedTech, setSelectedTech] = useState<string>('All');
+  const [selectedCategory, setSelectedCategory] = useState('All');
 
   const categories = useMemo(
     () => ['All', ...Array.from(new Set(projects.map((p) => p.category).filter(Boolean)))],
     [projects]
   );
 
-  const techs = useMemo(
-    () => ['All', ...Array.from(new Set(projects.flatMap((p) => p.techStack))).slice(0, 10)],
-    [projects]
-  );
-
   const filtered = useMemo(
     () =>
-      projects.filter((p) => {
-        if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
-        if (selectedTech !== 'All' && !p.techStack.includes(selectedTech)) return false;
-        return true;
-      }),
-    [projects, selectedCategory, selectedTech]
+      selectedCategory === 'All'
+        ? projects
+        : projects.filter((p) => p.category === selectedCategory),
+    [projects, selectedCategory]
   );
 
+  if (projects.length === 0) {
+    return (
+      <p className="border border-rule bg-surface px-5 py-6 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+        No repositories published yet.
+      </p>
+    );
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by category">
-          {categories.map((cat) => (
+    <div>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
+        {categories.map((cat) => {
+          const active = selectedCategory === cat;
+          return (
             <button
               key={cat}
               type="button"
+              aria-pressed={active}
               onClick={() => setSelectedCategory(cat)}
-              className={`min-h-[36px] rounded border px-2.5 py-1 font-mono text-xs transition-colors ${
-                selectedCategory === cat
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                  : 'border-[#232834] bg-[#11141a] text-gray-400 hover:text-gray-200'
+              className={`min-h-[30px] rounded-full border px-3 py-1 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors ${
+                active
+                  ? 'border-ink bg-ink text-paper'
+                  : 'border-rule bg-transparent text-secondary hover:border-ink hover:text-ink'
               }`}
             >
               {cat}
             </button>
-          ))}
-        </div>
-        {techs.length > 1 && (
-          <select
-            aria-label="Filter by technology"
-            value={selectedTech}
-            onChange={(e) => setSelectedTech(e.target.value)}
-            className="min-h-[36px] rounded border border-[#232834] bg-[#11141a] px-2.5 py-1 font-mono text-xs text-gray-300"
-          >
-            {techs.map((t) => (
-              <option key={t} value={t}>
-                Stack: {t}
-              </option>
-            ))}
-          </select>
-        )}
+          );
+        })}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-[#232834] bg-[#11141a]">
-        <table className="min-w-full divide-y divide-[#232834] text-left text-sm">
-          <thead className="bg-[#171b23] font-mono text-[11px] uppercase tracking-wider text-gray-400">
-            <tr>
-              <th className="px-4 py-3">Project</th>
-              <th className="px-4 py-3">Role</th>
-              <th className="px-4 py-3">Stack</th>
-              <th className="px-4 py-3 text-right">Status</th>
+      <div className="mt-8 overflow-x-auto">
+        <table className="w-full min-w-[560px] border-collapse text-left">
+          <caption className="sr-only">Project index, filterable by category</caption>
+          <thead>
+            <tr className="border-y border-rule">
+              <th scope="col" className="py-3 pr-4 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-muted">
+                Project
+              </th>
+              <th scope="col" className="px-4 py-3 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-muted">
+                Category
+              </th>
+              <th scope="col" className="px-4 py-3 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-muted">
+                Stack
+              </th>
+              <th scope="col" className="py-3 pl-4 text-right font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-muted">
+                Status
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#232834]">
-            {filtered.map((p) => (
-              <tr key={p.id} className="hover:bg-[#171b23]/70">
-                <td className="px-4 py-3">
-                  <Link href={`/projects/${p.slug}`} className="font-medium text-gray-100 hover:text-emerald-400">
-                    {p.title}
+          <tbody>
+            {filtered.map((project) => (
+              <tr key={project.id} className="group border-b border-rule/70 transition-colors hover:bg-surface">
+                <td className="py-4 pr-4 align-top">
+                  <Link
+                    href={`/projects/${project.slug}`}
+                    className="font-display text-[1.35rem] leading-snug text-ink transition-colors group-hover:text-accent"
+                  >
+                    {project.title}
                   </Link>
-                  {(p.tagline || p.summary) && (
-                    <div className="text-xs text-gray-400">{p.tagline || p.summary}</div>
+                  {(project.tagline || project.summary) && (
+                    <p className="mt-0.5 max-w-[42ch] truncate text-xs text-muted">
+                      {project.tagline || project.summary}
+                    </p>
                   )}
                 </td>
-                <td className="px-4 py-3 font-mono text-xs text-gray-400">{p.role || 'Engineer'}</td>
-                <td className="px-4 py-3 font-mono text-xs text-gray-300">
-                  {p.techStack.slice(0, 4).join(' · ')}
+                <td className="px-4 py-4 align-top font-mono text-[9px] uppercase tracking-[0.1em] text-secondary">
+                  {project.category || '—'}
                 </td>
-                <td className="px-4 py-3 text-right font-mono text-xs text-emerald-400">{p.status}</td>
+                <td className="px-4 py-4 align-top font-mono text-[9px] uppercase tracking-[0.08em] text-secondary">
+                  {project.techStack.length > 0 ? project.techStack.slice(0, 4).join(' · ') : '—'}
+                </td>
+                <td className="py-4 pl-4 text-right align-top">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.12em] text-secondary">
+                    <span className="h-1 w-1 rounded-full bg-open" aria-hidden="true" />
+                    {project.status.replace('_', ' ')}
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {filtered.length === 0 && (
+        <p className="py-8 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+          No projects in this category.
+        </p>
+      )}
     </div>
   );
 }

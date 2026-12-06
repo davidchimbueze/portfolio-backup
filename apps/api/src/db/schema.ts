@@ -50,7 +50,11 @@ export const siteSettings = pgTable(
     contactLinks: jsonb('contact_links').$type<ContactLinkDTO[]>().notNull().default(sql`'[]'::jsonb`),
     seoTitle: text('seo_title').notNull().default(''),
     seoDescription: text('seo_description').notNull().default(''),
-    themeAccent: text('theme_accent').notNull().default('#10b981'),
+    themeAccent: text('theme_accent').notNull().default('#C13822'),
+    // Site-level identity assets live in the public bucket under public-media/site/*.
+    avatarObjectKey: text('avatar_object_key').notNull().default(''),
+    resumeObjectKey: text('resume_object_key').notNull().default(''),
+    ogImageObjectKey: text('og_image_object_key').notNull().default(''),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check('site_settings_single_row', sql`${table.id} = 1`)]

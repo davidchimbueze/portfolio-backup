@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { AvailabilityStatus, SiteSettingsDTO } from '@portfolio/shared';
 import { apiProxyFetch } from '@/lib/api';
 
@@ -18,28 +18,99 @@ export default function AdminSettingsPage() {
   const [skillsText, setSkillsText] = useState('');
   const [contactLinksJson, setContactLinksJson] = useState('[]');
   const [installationId, setInstallationId] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [resumeUrl, setResumeUrl] = useState('');
+  const [mediaBusy, setMediaBusy] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    apiProxyFetch<SiteSettingsDTO & { githubInstallationId: number | null }>('admin/settings')
-      .then((data) => {
-        setOwnerName(data.ownerName);
-        setHeadline(data.headline);
-        setTagline(data.tagline);
-        setLocation(data.location);
-        setTimezone(data.timezone);
-        setAvailabilityStatus(data.availabilityStatus);
-        setAvailabilityNote(data.availabilityNote);
-        setEmailPublic(data.emailPublic);
-        setBookingUrl(data.bookingUrl);
-        setBioMd(data.bioMd);
-        setSkillsText(data.skills.join(', '));
-        setContactLinksJson(JSON.stringify(data.contactLinks, null, 2));
-        setInstallationId(data.githubInstallationId ? String(data.githubInstallationId) : '');
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load settings'));
+  const loadSettings = useCallback(async () => {
+    try {
+      const data = await apiProxyFetch<SiteSettingsDTO & { githubInstallationId: number | null }>('admin/settings');
+      setOwnerName(data.ownerName);
+      setHeadline(data.headline);
+      setTagline(data.tagline);
+      setLocation(data.location);
+      setTimezone(data.timezone);
+      setAvailabilityStatus(data.availabilityStatus);
+      setAvailabilityNote(data.availabilityNote);
+      setEmailPublic(data.emailPublic);
+      setBookingUrl(data.bookingUrl);
+      setBioMd(data.bioMd);
+      setSkillsText(data.skills.join(', '));
+      setContactLinksJson(JSON.stringify(data.contactLinks, null, 2));
+      setInstallationId(data.githubInstallationId ? String(data.githubInstallationId) : '');
+      setAvatarUrl(data.avatarUrl);
+      setResumeUrl(data.resumeUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load settings');
+    }
   }, []);
+
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  const uploadSiteMedia = async (kind: 'avatar' | 'resume', file: File) => {
+    setMediaBusy(kind);
+    setError(null);
+    setSaved(false);
+    try {
+      const presign = await apiProxyFetch<{ uploadUrl: string; objectKey: string }>(
+        'admin/site-media/presign',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            kind,
+            filename: file.name,
+            mimeType: file.type,
+            sizeBytes: file.size,
+          }),
+        }
+      );
+
+      const putRes = await fetch(presign.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error('Direct storage upload failed');
+
+      const confirmed = await apiProxyFetch<{ url: string }>('admin/site-media', {
+        method: 'POST',
+        body: JSON.stringify({
+          kind,
+          objectKey: presign.objectKey,
+          filename: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+        }),
+      });
+
+      if (kind === 'avatar') setAvatarUrl(confirmed.url);
+      else setResumeUrl(confirmed.url);
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setMediaBusy(null);
+    }
+  };
+
+  const removeSiteMedia = async (kind: 'avatar' | 'resume') => {
+    if (!confirm(`Remove the ${kind === 'avatar' ? 'portrait' : 'résumé'} from the public site?`)) return;
+    setMediaBusy(kind);
+    setError(null);
+    try {
+      await apiProxyFetch(`admin/site-media/${kind}`, { method: 'DELETE' });
+      if (kind === 'avatar') setAvatarUrl('');
+      else setResumeUrl('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Remove failed');
+    } finally {
+      setMediaBusy(null);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +217,98 @@ export default function AdminSettingsPage() {
           Save Settings
         </button>
       </form>
+
+      <section className="space-y-5 rounded-lg border border-[#232834] bg-[#11141a] p-6">
+        <div>
+          <h2 className="text-base font-semibold text-gray-100">Portrait &amp; résumé</h2>
+          <p className="mt-1 font-mono text-xs text-gray-500">
+            Public assets for the hero portrait and the contact résumé link.
+          </p>
+        </div>
+
+        <div className="grid gap-6 sm:grid-cols-2">
+          <div>
+            <label htmlFor="avatar-upload" className="block font-mono text-xs text-gray-300">Portrait</label>
+            {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={avatarUrl}
+                alt="Current portrait"
+                className="mt-3 aspect-[4/5] w-40 border border-[#232834] object-cover"
+              />
+            ) : (
+              <div className="mt-3 flex aspect-[4/5] w-40 items-center justify-center border border-dashed border-[#232834] px-4 text-center font-mono text-[10px] leading-relaxed text-gray-500">
+                No portrait uploaded
+              </div>
+            )}
+            <input
+              id="avatar-upload"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              disabled={mediaBusy !== null}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void uploadSiteMedia('avatar', file);
+                e.target.value = '';
+              }}
+              className="mt-3 block font-mono text-xs text-gray-300"
+            />
+            {avatarUrl && (
+              <button
+                type="button"
+                disabled={mediaBusy !== null}
+                onClick={() => void removeSiteMedia('avatar')}
+                className="mt-2 font-mono text-xs text-red-400 hover:underline disabled:opacity-50"
+              >
+                Remove portrait
+              </button>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="resume-upload" className="block font-mono text-xs text-gray-300">Résumé (PDF)</label>
+            <p className="mt-3 font-mono text-xs text-gray-400">
+              {resumeUrl ? 'PDF uploaded and linked from the contact section.' : 'No PDF uploaded.'}
+            </p>
+            {resumeUrl && (
+              <a
+                href={resumeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-block font-mono text-xs text-emerald-400 hover:underline"
+              >
+                Open current résumé ↗
+              </a>
+            )}
+            <input
+              id="resume-upload"
+              type="file"
+              accept="application/pdf"
+              disabled={mediaBusy !== null}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void uploadSiteMedia('resume', file);
+                e.target.value = '';
+              }}
+              className="mt-3 block font-mono text-xs text-gray-300"
+            />
+            {resumeUrl && (
+              <button
+                type="button"
+                disabled={mediaBusy !== null}
+                onClick={() => void removeSiteMedia('resume')}
+                className="mt-2 font-mono text-xs text-red-400 hover:underline disabled:opacity-50"
+              >
+                Remove résumé
+              </button>
+            )}
+          </div>
+        </div>
+
+        {mediaBusy && (
+          <p className="font-mono text-xs text-gray-400">Uploading {mediaBusy}…</p>
+        )}
+      </section>
     </main>
   );
 }

@@ -1,27 +1,187 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #090b0e;
-  --color-surface: #11141a;
-  --color-surface-elevated: #171b23;
-  --color-text: #f3f4f6;
-  --color-muted: #9ca3af;
-  --color-border: #232834;
-  --color-accent: #10b981;
+  /* Public — warm paper editorial */
+  --color-paper: #f5f1e8;
+  --color-paper-deep: #efe9dc;
+  --color-surface: #fffdf8;
+  --color-sand: #eae4d6;
+  --color-ink: #12100e;
+  --color-secondary: #4a453e;
+  --color-muted: #706a60;
+  --color-rule: #dcd5c6;
+  --color-accent: #c13822;
+  --color-accent-hover: #c9351f;
+  --color-accent-press: #a82b19;
+  --color-accent-soft: #f8dfd6;
+  --color-open: #1f5c46;
+
+  /* Console — operations */
+  --color-console-bg: #0a0b0d;
+  --color-console: #11141a;
+  --color-console-elevated: #171b23;
+  --color-console-line: #232834;
+  --color-console-text: #f3f4f6;
+  --color-console-muted: #9ca3af;
+  --color-console-dim: #808894;
+  --color-emerald: #10b981;
+  --color-amber: #f59e0b;
+  --color-danger: #ef4444;
+
+  --font-sans: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-display), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html {
+  background-color: var(--color-paper);
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
   line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
 
-code, pre, .font-mono {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
 }
 
 :focus-visible {
   outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
+}
+
+/* Long-form markdown on paper — no typography plugin in this stack. */
+.editorial-copy {
+  color: var(--color-secondary);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+.editorial-copy > * + * {
+  margin-top: 1.15em;
+}
+.editorial-copy h2 {
+  font-family: var(--font-display);
+  color: var(--color-ink);
+  font-size: 1.875rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin-top: 2.2em;
+}
+.editorial-copy h3 {
+  color: var(--color-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-top: 1.8em;
+}
+.editorial-copy a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.editorial-copy strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.editorial-copy ul,
+.editorial-copy ol {
+  padding-left: 1.15rem;
+  list-style: disc;
+}
+.editorial-copy ol {
+  list-style: decimal;
+}
+.editorial-copy li + li {
+  margin-top: 0.4em;
+}
+.editorial-copy blockquote {
+  border-left: 2px solid var(--color-accent);
+  padding-left: 1.1rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.editorial-copy code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--color-sand);
+  border: 1px solid var(--color-rule);
+  border-radius: 2px;
+  padding: 0.1em 0.35em;
+}
+.editorial-copy pre {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  padding: 1.15rem 1.25rem;
+  overflow-x: auto;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  border-radius: 2px;
+}
+.editorial-copy pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.editorial-copy img {
+  border: 1px solid var(--color-rule);
+  max-width: 100%;
+  height: auto;
+}
+.editorial-copy hr {
+  border: 0;
+  border-top: 1px solid var(--color-rule);
+  margin: 2.5em 0;
+}
+.editorial-copy table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.editorial-copy th,
+.editorial-copy td {
+  border-bottom: 1px solid var(--color-rule);
+  padding: 0.6rem 0.5rem;
+  text-align: left;
+}
+.editorial-copy th {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type {
   AvailabilityStatus,
   MediaRole,
@@ -112,11 +112,17 @@ export function buildPublicProjectFromRows(
 
 export async function buildPublicManifest(db: Database, storage: StorageClient): Promise<PublicSiteManifestDTO> {
   const [settingsRow] = await db.select().from(siteSettings).where(eq(siteSettings.id, 1));
-  const publicProjects = await db
-    .select()
-    .from(projects)
-    .where(eq(projects.visibility, 'public'))
-    .orderBy(asc(projects.sortOrder), desc(projects.updatedAt));
+  // Public output only ever contains projects the owner has explicitly published.
+  // `visibility` alone is not enough: a project can be marked public while still draft,
+  // and draft work must never leak to the public site. The query enforces this in SQL;
+  // the filter below is a second guard so a future query change cannot leak drafts.
+  const publicProjects = (
+    await db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.visibility, 'public'), eq(projects.publishState, 'published')))
+      .orderBy(asc(projects.sortOrder), desc(projects.updatedAt))
+  ).filter((p) => p.visibility === 'public' && p.publishState === 'published');
 
   const site: SiteSettingsDTO = {
     ownerName: settingsRow?.ownerName ?? 'Portfolio Owner',
@@ -133,7 +139,10 @@ export async function buildPublicManifest(db: Database, storage: StorageClient):
     contactLinks: settingsRow?.contactLinks ?? [],
     seoTitle: settingsRow?.seoTitle ?? '',
     seoDescription: settingsRow?.seoDescription ?? '',
-    themeAccent: settingsRow?.themeAccent ?? '#10b981',
+    themeAccent: settingsRow?.themeAccent ?? '#C13822',
+    avatarUrl: settingsRow?.avatarObjectKey ? storage.getPublicUrl(settingsRow.avatarObjectKey) : '',
+    resumeUrl: settingsRow?.resumeObjectKey ? storage.getPublicUrl(settingsRow.resumeObjectKey) : '',
+    ogImageUrl: settingsRow?.ogImageObjectKey ? storage.getPublicUrl(settingsRow.ogImageObjectKey) : '',
     updatedAt: (settingsRow?.updatedAt ?? new Date()).toISOString(),
   };
 

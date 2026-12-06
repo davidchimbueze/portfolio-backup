@@ -28,6 +28,9 @@ export interface SiteSettingsDTO {
   seoTitle: string;
   seoDescription: string;
   themeAccent: string;
+  avatarUrl: string;
+  resumeUrl: string;
+  ogImageUrl: string;
   updatedAt: string;
 }
 
@@ -150,6 +153,18 @@ export interface BackupSnapshotDTO {
   createdAt: string;
 }
 
+/** Snapshot row joined with its project label for the cross-repository ledger. */
+export interface AdminSnapshotRowDTO extends BackupSnapshotDTO {
+  projectTitle: string;
+  projectSlug: string;
+}
+
+/** Media row joined with its project label for the cross-repository library. */
+export interface AdminMediaRowDTO extends MediaAssetDTO {
+  projectTitle: string;
+  projectSlug: string;
+}
+
 export interface RepoMetadataDTO {
   description: string;
   homepage: string;
@@ -195,6 +210,12 @@ export interface AdminProjectDTO {
   trackedBranches: string[];
   retentionLimit: number;
   latestSnapshot: BackupSnapshotDTO | null;
+  /** True when at least one uploaded asset is a cover (public or not yet live). */
+  hasCover: boolean;
+  /** Total stored backups for this project, for console totals. */
+  snapshotCount: number;
+  /** Number of authored case-study sections, so completeness reflects real content. */
+  sectionCount: number;
   createdAt: string;
   updatedAt: string;
 }
