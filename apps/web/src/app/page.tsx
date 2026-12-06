@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ProjectIndex } from '@/components/ProjectIndex';
 import { ProjectPlate } from '@/components/ProjectPlate';
@@ -103,16 +104,23 @@ export default async function HomePage() {
                 />
                 {availability}
               </p>
+              {(site.location || site.timezone) && (
+                <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+                  {[site.location, site.timezone].filter(Boolean).join(' · ')}
+                </p>
+              )}
             </div>
 
             <figure className="relative aspect-[4/5] w-full max-w-[380px] overflow-hidden border border-rule bg-[linear-gradient(158deg,#f0e7d6_0%,#e6dbc8_46%,#d9cbb4_100%)]">
               <CornerTicks />
               {site.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <Image
                   src={site.avatarUrl}
                   alt={`Portrait of ${site.ownerName}`}
-                  className="absolute inset-0 h-full w-full object-cover"
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 380px, 100vw"
+                  className="object-cover"
                 />
               ) : (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-8 text-center">
@@ -124,16 +132,6 @@ export default async function HomePage() {
                   </span>
                 </div>
               )}
-              <figcaption
-                className={`absolute inset-x-0 bottom-0 flex items-center justify-between px-3 py-2 font-mono text-[7.5px] uppercase tracking-[0.16em] ${
-                  site.avatarUrl
-                    ? 'border-t border-ink/10 bg-paper/85 text-ink/60 backdrop-blur-sm'
-                    : 'border-t border-ink/10 text-ink/40'
-                }`}
-              >
-                <span>{site.avatarUrl ? 'Portrait' : 'Portrait — pending'}</span>
-                <span>01 / 01</span>
-              </figcaption>
             </figure>
           </div>
         </section>
@@ -403,6 +401,22 @@ export default async function HomePage() {
               <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted md:text-right">
                 {availability}
               </p>
+              {site.contactLinks.length > 0 && (
+                <ul className="flex flex-wrap gap-x-5 gap-y-2 md:justify-end">
+                  {site.contactLinks.map((link) => (
+                    <li key={`${link.label}-${link.url}`}>
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-[10px] uppercase tracking-[0.14em] text-secondary underline-offset-4 transition-colors hover:text-accent hover:underline"
+                      >
+                        {link.label} <span aria-hidden="true">↗</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {site.resumeUrl && (
                 <Link
                   href={site.resumeUrl}

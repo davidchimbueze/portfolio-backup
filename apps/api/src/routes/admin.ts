@@ -6,6 +6,8 @@ import {
   confirmSiteMediaSchema,
   connectProjectSchema,
   createPostSchema,
+  MAX_SITE_IMAGE_SIZE_BYTES,
+  MAX_SITE_RESUME_SIZE_BYTES,
   presignMediaSchema,
   presignSiteMediaSchema,
   siteMediaKindSchema,
@@ -51,6 +53,7 @@ function mapSnapshot(row: typeof backupSnapshots.$inferSelect): BackupSnapshotDT
   return {
     id: row.id,
     projectId: row.projectId,
+    contentHash: row.contentHash,
     branchRefs: row.branchRefs,
     bundleObjectKey: row.bundleObjectKey,
     sizeBytes: row.sizeBytes,
@@ -350,6 +353,16 @@ export async function registerAdminRoutes(
     const head = await storage.headObject(objectKey);
     if (!head.exists) {
       return reply.code(400).send({ error: 'Uploaded asset not found in storage' });
+    }
+
+    const limit = kind === 'resume' ? MAX_SITE_RESUME_SIZE_BYTES : MAX_SITE_IMAGE_SIZE_BYTES;
+    if (head.contentLength !== undefined && head.contentLength > limit) {
+      await storage.deleteObject(objectKey).catch(() => undefined);
+      return reply.code(413).send({
+        error: `The uploaded ${kind === 'resume' ? 'résumé' : 'image'} exceeds the ${Math.round(
+          limit / (1024 * 1024)
+        )} MB limit.`,
+      });
     }
 
     const [settings] = await db.select().from(siteSettings).where(eq(siteSettings.id, 1));

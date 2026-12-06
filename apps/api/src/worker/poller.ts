@@ -1,8 +1,9 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import cron from 'node-cron';
 import type { Database } from '../db/index.js';
 import { backupSnapshots, ownerAuth, projects } from '../db/schema.js';
 import type { GitHubAppClient } from '../lib/github.js';
+import { computeContentHash, trackedBranchRefs } from '../lib/snapshot-hash.js';
 import type { SyncWorker } from './sync.js';
 
 export class RepoPoller {
@@ -55,6 +56,12 @@ export class RepoPoller {
   }
 
   public async pollAll(): Promise<void> {
+    // Reclaim duplicate bundles and drop failure rows older than the retention
+    // window even for projects that have not produced a successful sync.
+    await this.worker.runMaintenance().catch((err) => {
+      console.error('[poller] Snapshot maintenance failed:', err);
+    });
+
     const [owner] = await this.db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
     if (!owner?.githubInstallationId) return;
 
@@ -65,15 +72,20 @@ export class RepoPoller {
         const [latest] = await this.db
           .select()
           .from(backupSnapshots)
-          .where(eq(backupSnapshots.projectId, project.id))
+          .where(
+            and(
+              eq(backupSnapshots.projectId, project.id),
+              eq(backupSnapshots.status, 'completed')
+            )
+          )
           .orderBy(desc(backupSnapshots.createdAt))
           .limit(1);
 
-        const lastRefs = latest?.branchRefs ?? {};
-        const needsSync = project.trackedBranches.some((branch) => {
-          const remoteSha = info.heads[branch];
-          return remoteSha && remoteSha !== lastRefs[branch];
-        });
+        const lastHash = latest
+          ? latest.contentHash ?? computeContentHash(latest.branchRefs)
+          : null;
+        const remoteRefs = trackedBranchRefs(info.heads, project.trackedBranches);
+        const needsSync = lastHash === null || computeContentHash(remoteRefs) !== lastHash;
 
         if (needsSync) {
           this.worker.enqueue(project.id, 'poll');

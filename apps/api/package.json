@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "db:migrate": "tsx src/cli/apply-migrations.ts",
+    "dedupe:snapshots": "tsx src/cli/dedupe-snapshots.ts",
     "test": "vitest run",
     "lint": "eslint src tests",
     "typecheck": "tsc -p tsconfig.json --noEmit",

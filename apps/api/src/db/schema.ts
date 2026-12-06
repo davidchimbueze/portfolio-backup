@@ -10,6 +10,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { ContactLinkDTO, PublicProjectDTO } from '@portfolio/shared';
@@ -170,6 +171,8 @@ export const backupSnapshots = pgTable(
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
+    /** sha256 of the sorted tracked branch:sha pairs, for deduplication. */
+    contentHash: text('content_hash'),
     branchRefs: jsonb('branch_refs').$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
     bundleObjectKey: text('bundle_object_key'),
     sizeBytes: bigint('size_bytes', { mode: 'number' }),
@@ -178,7 +181,12 @@ export const backupSnapshots = pgTable(
     errorMessage: text('error_message'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('backup_snapshots_project_created_idx').on(table.projectId, table.createdAt)]
+  (table) => [
+    index('backup_snapshots_project_created_idx').on(table.projectId, table.createdAt),
+    uniqueIndex('backup_snapshots_project_content_hash_idx')
+      .on(table.projectId, table.contentHash)
+      .where(sql`${table.status} = 'completed' AND ${table.contentHash} IS NOT NULL`),
+  ]
 );
 
 export const snapshotRefs = pgTable(

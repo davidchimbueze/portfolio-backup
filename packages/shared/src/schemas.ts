@@ -10,6 +10,9 @@ export const ALLOWED_MEDIA_MIME_TYPES = [
 ] as const;
 
 export const MAX_MEDIA_SIZE_BYTES = 52_428_800; // 50 MB
+/** Identity images are served in small editorial slots, so keep uploads tight. */
+export const MAX_SITE_IMAGE_SIZE_BYTES = 8_388_608; // 8 MB
+export const MAX_SITE_RESUME_SIZE_BYTES = 10_485_760; // 10 MB
 
 /** Matches both 40-char SHA-1 and 64-char SHA-256 Git commit hashes. */
 export const gitShaSchema = z
@@ -128,16 +131,49 @@ export const confirmMediaSchema = presignMediaSchema.extend({
 
 export const siteMediaKindSchema = z.enum(['avatar', 'resume', 'og']);
 
-export const presignSiteMediaSchema = z.object({
+const siteMediaBaseSchema = z.object({
   kind: siteMediaKindSchema,
   filename: z.string().min(1).max(255),
   mimeType: z.enum(ALLOWED_MEDIA_MIME_TYPES),
   sizeBytes: z.number().int().min(1).max(MAX_MEDIA_SIZE_BYTES),
 });
 
-export const confirmSiteMediaSchema = presignSiteMediaSchema.extend({
-  objectKey: z.string().min(1),
-});
+function refineSiteMedia(
+  value: z.infer<typeof siteMediaBaseSchema>,
+  ctx: z.RefinementCtx
+): void {
+  const limit =
+    value.kind === 'resume' ? MAX_SITE_RESUME_SIZE_BYTES : MAX_SITE_IMAGE_SIZE_BYTES;
+  if (value.sizeBytes > limit) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['sizeBytes'],
+      message: `The ${value.kind === 'resume' ? 'résumé' : 'image'} limit is ${Math.round(
+        limit / (1024 * 1024)
+      )} MB.`,
+    });
+  }
+  if (value.kind === 'resume' && value.mimeType !== 'application/pdf') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['mimeType'],
+      message: 'A résumé must be uploaded as a PDF.',
+    });
+  }
+  if (value.kind !== 'resume' && !value.mimeType.startsWith('image/')) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['mimeType'],
+      message: 'Portrait and social preview must be images.',
+    });
+  }
+}
+
+export const presignSiteMediaSchema = siteMediaBaseSchema.superRefine(refineSiteMedia);
+
+export const confirmSiteMediaSchema = siteMediaBaseSchema
+  .extend({ objectKey: z.string().min(1) })
+  .superRefine(refineSiteMedia);
 
 export type SiteMediaKind = z.infer<typeof siteMediaKindSchema>;
 

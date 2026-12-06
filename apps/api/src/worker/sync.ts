@@ -2,17 +2,28 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { SyncTriggerSource } from '@portfolio/shared';
 import type { Database } from '../db/index.js';
 import { backupSnapshots, ownerAuth, projects, snapshotRefs } from '../db/schema.js';
 import { sendBackupFailureAlert } from '../lib/alerts.js';
 import type { GitHubAppClient } from '../lib/github.js';
 import type { StorageClient } from '../lib/s3.js';
+import { computeContentHash, trackedBranchRefs } from '../lib/snapshot-hash.js';
+import { pruneDuplicateSnapshots, pruneStaleFailures } from '../lib/snapshot-maintenance.js';
 
 const execFileAsync = promisify(execFile);
 const DEFAULT_MAX_REPO_SIZE_BYTES = 524_288_000; // 500 MB
 const GIT_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: string }).code === '23505'
+  );
+}
 
 export function redactToken(text: string, token: string): string {
   if (!token) return text;
@@ -79,6 +90,51 @@ export class SyncWorker {
     const [project] = await this.db.select().from(projects).where(eq(projects.id, projectId));
     if (!project) return;
 
+    const [latestCompleted] = await this.db
+      .select()
+      .from(backupSnapshots)
+      .where(
+        and(
+          eq(backupSnapshots.projectId, projectId),
+          eq(backupSnapshots.status, 'completed')
+        )
+      )
+      .orderBy(desc(backupSnapshots.createdAt))
+      .limit(1);
+
+    const latestHash = latestCompleted
+      ? latestCompleted.contentHash ?? computeContentHash(latestCompleted.branchRefs)
+      : null;
+
+    const [owner] = await this.db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
+
+    // Cheap pre-flight: webhook, manual, and refresh triggers all land here.
+    // If the tracked heads match the newest stored backup, there is nothing to
+    // download, bundle, or upload.
+    let preflightRefs: Record<string, string> = {};
+    let preflightOk = false;
+    if (owner?.githubInstallationId) {
+      try {
+        const info = await this.github.listRepoBranches(
+          owner.githubInstallationId,
+          project.githubFullName
+        );
+        preflightRefs = trackedBranchRefs(info.heads, project.trackedBranches);
+        preflightOk = true;
+      } catch {
+        // Fall through to a full sync, which records the real failure.
+      }
+    }
+
+    const hasPreflightRefs = preflightOk && Object.keys(preflightRefs).length > 0;
+
+    if (latestHash && hasPreflightRefs && computeContentHash(preflightRefs) === latestHash) {
+      console.log(
+        `[sync] ${project.githubFullName}: tracked branch heads unchanged, skipping snapshot`
+      );
+      return;
+    }
+
     const [snapshot] = await this.db
       .insert(backupSnapshots)
       .values({
@@ -86,6 +142,7 @@ export class SyncWorker {
         triggerSource,
         status: 'pending',
         branchRefs: {},
+        contentHash: hasPreflightRefs ? computeContentHash(preflightRefs) : null,
       })
       .returning();
 
@@ -94,7 +151,6 @@ export class SyncWorker {
     let installationToken = '';
 
     try {
-      const [owner] = await this.db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
       if (!owner?.githubInstallationId) {
         throw new Error('GitHub App installation ID is not configured');
       }
@@ -140,6 +196,17 @@ export class SyncWorker {
         throw new Error(`None of the tracked branches exist on remote: ${project.trackedBranches.join(', ')}`);
       }
 
+      // Re-check after fetching: a race or a branch that disappeared between
+      // the pre-flight and the fetch must not produce a duplicate bundle.
+      const contentHash = computeContentHash(branchRefs);
+      if (latestHash && contentHash === latestHash) {
+        await this.db.delete(backupSnapshots).where(eq(backupSnapshots.id, snapshotId));
+        console.log(
+          `[sync] ${project.githubFullName}: fetched heads match the stored snapshot, skipping`
+        );
+        return;
+      }
+
       const bundlePath = path.join(workDir, 'repo.bundle');
       await execFileAsync('git', ['-C', repoDir, 'bundle', 'create', bundlePath, ...validRefs], {
         timeout: GIT_TIMEOUT_MS,
@@ -175,16 +242,29 @@ export class SyncWorker {
         await this.db.insert(snapshotRefs).values(refRows);
       }
 
-      await this.db
-        .update(backupSnapshots)
-        .set({
-          branchRefs,
-          bundleObjectKey: objectKey,
-          sizeBytes: stat.size,
-          status: 'completed',
-          errorMessage: missingBranches.length > 0 ? `Missing remote branches: ${missingBranches.join(', ')}` : null,
-        })
-        .where(eq(backupSnapshots.id, snapshotId));
+      try {
+        await this.db
+          .update(backupSnapshots)
+          .set({
+            branchRefs,
+            contentHash,
+            bundleObjectKey: objectKey,
+            sizeBytes: stat.size,
+            status: 'completed',
+            errorMessage: missingBranches.length > 0 ? `Missing remote branches: ${missingBranches.join(', ')}` : null,
+          })
+          .where(eq(backupSnapshots.id, snapshotId));
+      } catch (err) {
+        // A parallel worker may have completed the same head set first. The
+        // partial unique index turns that race into a discarded duplicate.
+        if (isUniqueViolation(err)) {
+          await this.storage.deleteObject(objectKey).catch(() => undefined);
+          await this.db.delete(backupSnapshots).where(eq(backupSnapshots.id, snapshotId));
+          console.log(`[sync] ${project.githubFullName}: duplicate content hash, discarded`);
+          return;
+        }
+        throw err;
+      }
 
       await this.pruneRetention(projectId, project.retentionLimit);
     } catch (err) {
@@ -205,6 +285,10 @@ export class SyncWorker {
 
   /** Protects the latest snapshot covering each branch so active branches never prune quiet ones. */
   private async pruneRetention(projectId: string, retentionLimit: number): Promise<void> {
+    // Collapse identical head sets first so duplicates do not count against
+    // the retention window (or keep paying for storage).
+    await pruneDuplicateSnapshots(this.db, this.storage, projectId);
+
     const all = await this.db
       .select()
       .from(backupSnapshots)
@@ -232,5 +316,30 @@ export class SyncWorker {
       }
       await this.db.delete(backupSnapshots).where(eq(backupSnapshots.id, old.id));
     }
+
+    await pruneStaleFailures(this.db, projectId);
+  }
+
+  /**
+   * Called by the poller (startup + every 6h) so quiet projects also shed
+   * duplicate bundles and stale failure rows.
+   */
+  public async runMaintenance(): Promise<{
+    duplicatesRemoved: number;
+    hashesFilled: number;
+    failuresRemoved: number;
+    bytesReclaimed: number;
+  }> {
+    const duplicates = await pruneDuplicateSnapshots(this.db, this.storage);
+    const failuresRemoved = await pruneStaleFailures(this.db);
+
+    if (duplicates.duplicatesRemoved > 0 || failuresRemoved > 0) {
+      console.log(
+        `[maintenance] removed ${duplicates.duplicatesRemoved} duplicate snapshot(s) ` +
+          `(${duplicates.bytesReclaimed} bytes), ${failuresRemoved} stale failure(s)`
+      );
+    }
+
+    return { ...duplicates, failuresRemoved };
   }
 }

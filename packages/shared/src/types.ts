@@ -144,6 +144,8 @@ export interface MediaAssetDTO {
 export interface BackupSnapshotDTO {
   id: string;
   projectId: string;
+  /** Stable sha256 of the tracked branch head set, used to skip duplicates. */
+  contentHash: string | null;
   branchRefs: Record<string, string>;
   bundleObjectKey: string | null;
   sizeBytes: number | null;

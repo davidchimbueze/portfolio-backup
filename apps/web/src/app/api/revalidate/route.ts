@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { revalidatePayloadSchema } from '@portfolio/shared';
 
@@ -21,6 +21,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
   }
 
+  // The public manifest is cached under this tag; without it, a saved portrait
+  // or newly published project can take the full 5-minute window to appear.
+  revalidateTag('public-manifest');
   revalidatePath('/');
   revalidatePath('/sitemap.xml');
   for (const slug of parsed.data.slugs) {

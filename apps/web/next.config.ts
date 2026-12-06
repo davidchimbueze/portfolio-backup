@@ -1,6 +1,19 @@
 import type { NextConfig } from 'next';
 
-const publicMediaBase = process.env.PUBLIC_MEDIA_BASE_URL;
+function mediaOrigin(): string | undefined {
+  if (process.env.PUBLIC_MEDIA_BASE_URL) return process.env.PUBLIC_MEDIA_BASE_URL;
+  // The manifest lives in the same public bucket, so its origin is a safe
+  // fallback when only NEXT_PUBLIC_MANIFEST_URL is configured.
+  const manifestUrl = process.env.NEXT_PUBLIC_MANIFEST_URL;
+  if (!manifestUrl) return undefined;
+  try {
+    return new URL(manifestUrl).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+const publicMediaBase = mediaOrigin();
 const remotePatterns: NonNullable<NextConfig['images']>['remotePatterns'] = [];
 
 if (publicMediaBase) {

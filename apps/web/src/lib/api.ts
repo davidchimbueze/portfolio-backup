@@ -81,7 +81,7 @@ export async function fetchPublicManifest(): Promise<PublicSiteManifestDTO> {
   }
   try {
     const res = await fetch(manifestUrl, {
-      next: { revalidate: 300 },
+      next: { revalidate: 300, tags: ['public-manifest'] },
     });
     if (!res.ok) {
       return EMPTY_MANIFEST;
