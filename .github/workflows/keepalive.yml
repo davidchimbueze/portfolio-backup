@@ -10,5 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping /health
-        if: ${{ secrets.API_HEALTH_URL != '' }}
-        run: curl -fsS --max-time 30 "${{ secrets.API_HEALTH_URL }}"
+        env:
+          API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
+        run: |
+          if [ -z "$API_HEALTH_URL" ]; then
+            echo "API_HEALTH_URL secret is not set; skipping keepalive."
+            exit 0
+          fi
+          curl -fsS --max-time 30 "$API_HEALTH_URL"
