@@ -1,18 +1,27 @@
 import crypto from 'node:crypto';
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   confirmMediaSchema,
   confirmSiteMediaSchema,
   connectProjectSchema,
   createPostSchema,
+  createProjectMetricSchema,
+  createProjectSchema,
+  createProjectSectionSchema,
   MAX_SITE_IMAGE_SIZE_BYTES,
   MAX_SITE_RESUME_SIZE_BYTES,
   presignMediaSchema,
   presignSiteMediaSchema,
+  pruneSnapshotsSchema,
+  reorderMediaSchema,
+  revalidatePayloadSchema,
   siteMediaKindSchema,
+  updateMediaSchema,
   updatePostSchema,
+  updateProjectMetricSchema,
   updateProjectSchema,
+  updateProjectSectionSchema,
   updateSiteSettingsSchema,
   type AdminMediaRowDTO,
   type AdminPostDTO,
@@ -24,6 +33,7 @@ import {
   type MediaRole,
   type ProjectMetricDTO,
   type ProjectSectionDTO,
+  type ProjectSource,
   type ProjectStatus,
   type PublishState,
   type RepoMetadataDTO,
@@ -45,6 +55,7 @@ import {
 import type { GitHubAppClient } from '../lib/github.js';
 import { formatRepoTitle, runSmartImport } from '../lib/importer.js';
 import { buildPublicProjectFromRows, publishAndRevalidate } from '../lib/manifest.js';
+import { triggerFrontendRevalidate } from '../lib/revalidate.js';
 import type { StorageClient } from '../lib/s3.js';
 import { requireOwnerSession } from '../middleware/auth.js';
 import type { SyncWorker } from '../worker/sync.js';
@@ -115,6 +126,7 @@ function mapProject(
     visibility: row.visibility,
     githubRepoId: row.githubRepoId,
     githubFullName: row.githubFullName,
+    source: (row.source as ProjectSource) ?? 'github',
     trackedBranches: row.trackedBranches,
     retentionLimit: row.retentionLimit,
     latestSnapshot: latestSnapshot ? mapSnapshot(latestSnapshot) : null,
@@ -139,6 +151,34 @@ function mapPost(row: typeof posts.$inferSelect): AdminPostDTO {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+function mapSection(row: typeof projectSections.$inferSelect): ProjectSectionDTO {
+  return {
+    id: row.id,
+    kind: row.kind as SectionKind,
+    title: row.title,
+    bodyMd: row.bodyMd,
+    sortOrder: row.sortOrder,
+  };
+}
+
+function mapMetric(row: typeof projectMetrics.$inferSelect): ProjectMetricDTO {
+  return {
+    id: row.id,
+    label: row.label,
+    value: row.value,
+    sortOrder: row.sortOrder,
+  };
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: string }).code === '23505'
+  );
 }
 
 /** Patch shape for the identity asset columns on `site_settings`. */
@@ -166,7 +206,7 @@ export async function registerAdminRoutes(
 ): Promise<void> {
   app.addHook('preHandler', async (request, reply) => {
     if (request.url.startsWith('/api/admin')) {
-      await requireOwnerSession(request, reply);
+      return requireOwnerSession(request, reply);
     }
   });
 
@@ -531,11 +571,79 @@ export async function registerAdminRoutes(
     return reply.code(201).send({ connected });
   });
 
+  /**
+   * Creates a case study without a GitHub connection. Manual projects keep a
+   * null `githubRepoId`, so backup/sync endpoints reject them instead of trying
+   * to clone an empty repository name.
+   */
+  app.post('/api/admin/projects/manual', async (request, reply) => {
+    const parsed = createProjectSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+
+    const { sections, metrics, ...fields } = parsed.data;
+    let created: typeof projects.$inferSelect | undefined;
+    try {
+      [created] = await db
+        .insert(projects)
+        .values({
+          ...fields,
+          source: 'manual',
+          githubRepoId: null,
+          githubFullName: '',
+          trackedBranches: [],
+        })
+        .returning();
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return reply.code(409).send({ error: `A project with slug "${fields.slug}" already exists.` });
+      }
+      throw err;
+    }
+
+    if (sections.length > 0) {
+      await db.insert(projectSections).values(
+        sections.map((section, index) => ({
+          projectId: created!.id,
+          kind: section.kind,
+          title: section.title,
+          bodyMd: section.bodyMd,
+          sortOrder: section.sortOrder ?? index,
+        }))
+      );
+    }
+
+    if (metrics.length > 0) {
+      await db.insert(projectMetrics).values(
+        metrics.map((metric, index) => ({
+          projectId: created!.id,
+          label: metric.label,
+          value: metric.value,
+          sortOrder: metric.sortOrder ?? index,
+        }))
+      );
+    }
+
+    return reply.code(201).send(
+      mapProject(created!, null, {
+        hasCover: false,
+        snapshotCount: 0,
+        sectionCount: sections.length,
+      })
+    );
+  });
+
   app.post('/api/admin/projects/:id/refresh', async (request, reply) => {
     const { id } = request.params as { id: string };
     const [existing] = await db.select().from(projects).where(eq(projects.id, id));
     if (!existing) {
       return reply.code(404).send({ error: 'Project not found' });
+    }
+    if (existing.source !== 'github' || existing.githubRepoId === null) {
+      return reply.code(400).send({
+        error: 'This project is not connected to GitHub. Use project_update/PATCH to edit it manually.',
+      });
     }
     await runSmartImport(db, github, storage, id);
     const [updated] = await db.select().from(projects).where(eq(projects.id, id));
@@ -786,6 +894,9 @@ export async function registerAdminRoutes(
     if (!existing) {
       return reply.code(404).send({ error: 'Project not found' });
     }
+    if (existing.source !== 'github' || existing.githubRepoId === null) {
+      return reply.code(400).send({ error: 'Manual projects have no GitHub repository to back up.' });
+    }
     worker.enqueue(id, 'manual');
     return reply.code(202).send({ queued: true });
   });
@@ -861,6 +972,246 @@ export async function registerAdminRoutes(
     return reply.code(201).send(mapMedia(created!, storage));
   });
 
+  /**
+   * Edits media metadata after upload. Metadata-only changes on a live project
+   * refresh the frozen public snapshot so captions and cover flags go live
+   * without a republish.
+   */
+  app.patch('/api/admin/projects/:id/media/:assetId', async (request, reply) => {
+    const { id, assetId } = request.params as { id: string; assetId: string };
+    const parsed = updateMediaSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+
+    const [asset] = await db
+      .select()
+      .from(mediaAssets)
+      .where(and(eq(mediaAssets.id, assetId), eq(mediaAssets.projectId, id)));
+    if (!asset) {
+      return reply.code(404).send({ error: 'Media asset not found for this project' });
+    }
+    const [proj] = await db.select().from(projects).where(eq(projects.id, id));
+    if (!proj) {
+      return reply.code(404).send({ error: 'Project not found' });
+    }
+
+    const patch = parsed.data;
+    if (patch.isPublicCover === true) {
+      await db
+        .update(mediaAssets)
+        .set({ isPublicCover: false })
+        .where(eq(mediaAssets.projectId, id));
+    }
+
+    const [updated] = await db
+      .update(mediaAssets)
+      .set(patch)
+      .where(eq(mediaAssets.id, assetId))
+      .returning();
+
+    if (proj.visibility === 'public' && proj.publishState === 'published') {
+      await refreshPublishedSnapshot(proj);
+      await publishAndRevalidate(db, storage, [proj.slug]);
+    }
+
+    return mapMedia(updated!, storage);
+  });
+
+  /**
+   * Rewrites the gallery order. The request must list every asset of the
+   * project exactly once, which prevents a partial list from silently dropping
+   * sort positions.
+   */
+  app.put('/api/admin/projects/:id/media/order', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = reorderMediaSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+
+    const [proj] = await db.select().from(projects).where(eq(projects.id, id));
+    if (!proj) {
+      return reply.code(404).send({ error: 'Project not found' });
+    }
+
+    const assets = await db.select().from(mediaAssets).where(eq(mediaAssets.projectId, id));
+    if (assets.length === 0) {
+      return reply.code(400).send({ error: 'This project has no media to reorder.' });
+    }
+
+    const requested = parsed.data.assetIds;
+    const unique = new Set(requested);
+    if (unique.size !== requested.length) {
+      return reply.code(400).send({ error: 'assetIds must not contain duplicates.' });
+    }
+    const known = new Set(assets.map((asset) => asset.id));
+    const unknown = requested.filter((assetId) => !known.has(assetId));
+    if (unknown.length > 0) {
+      return reply.code(400).send({ error: `Unknown asset ids for this project: ${unknown.join(', ')}` });
+    }
+    const missing = assets.filter((asset) => !unique.has(asset.id)).map((asset) => asset.id);
+    if (missing.length > 0) {
+      return reply.code(400).send({
+        error: `assetIds must include every project asset. Missing: ${missing.join(', ')}`,
+      });
+    }
+
+    for (const [index, assetId] of requested.entries()) {
+      await db.update(mediaAssets).set({ sortOrder: index }).where(eq(mediaAssets.id, assetId));
+    }
+
+    if (proj.visibility === 'public' && proj.publishState === 'published') {
+      await refreshPublishedSnapshot(proj);
+      await publishAndRevalidate(db, storage, [proj.slug]);
+    }
+
+    return { ok: true, order: requested };
+  });
+
+  // --- Case-study sections ----------------------------------------------------
+
+  app.post('/api/admin/projects/:id/sections', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const [proj] = await db.select().from(projects).where(eq(projects.id, id));
+    if (!proj) {
+      return reply.code(404).send({ error: 'Project not found' });
+    }
+    const parsed = createProjectSectionSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+
+    const existing = await db
+      .select({ sortOrder: projectSections.sortOrder })
+      .from(projectSections)
+      .where(eq(projectSections.projectId, id));
+    const nextOrder = existing.reduce((max, row) => Math.max(max, row.sortOrder), -1) + 1;
+
+    const [created] = await db
+      .insert(projectSections)
+      .values({
+        projectId: id,
+        kind: parsed.data.kind,
+        title: parsed.data.title,
+        bodyMd: parsed.data.bodyMd,
+        sortOrder: parsed.data.sortOrder ?? nextOrder,
+      })
+      .returning();
+
+    return reply.code(201).send(mapSection(created!));
+  });
+
+  app.patch('/api/admin/sections/:sectionId', async (request, reply) => {
+    const { sectionId } = request.params as { sectionId: string };
+    const parsed = updateProjectSectionSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+    if (Object.keys(parsed.data).length === 0) {
+      return reply.code(400).send({ error: 'Provide at least one field to update.' });
+    }
+
+    const [existing] = await db
+      .select()
+      .from(projectSections)
+      .where(eq(projectSections.id, sectionId));
+    if (!existing) {
+      return reply.code(404).send({ error: 'Section not found' });
+    }
+
+    const [updated] = await db
+      .update(projectSections)
+      .set(parsed.data)
+      .where(eq(projectSections.id, sectionId))
+      .returning();
+    return mapSection(updated!);
+  });
+
+  app.delete('/api/admin/sections/:sectionId', async (request, reply) => {
+    const { sectionId } = request.params as { sectionId: string };
+    const [existing] = await db
+      .select()
+      .from(projectSections)
+      .where(eq(projectSections.id, sectionId));
+    if (!existing) {
+      return reply.code(404).send({ error: 'Section not found' });
+    }
+    await db.delete(projectSections).where(eq(projectSections.id, sectionId));
+    return { ok: true, deleted: { id: existing.id, projectId: existing.projectId } };
+  });
+
+  // --- Case-study metrics -----------------------------------------------------
+
+  app.post('/api/admin/projects/:id/metrics', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const [proj] = await db.select().from(projects).where(eq(projects.id, id));
+    if (!proj) {
+      return reply.code(404).send({ error: 'Project not found' });
+    }
+    const parsed = createProjectMetricSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+
+    const existing = await db
+      .select({ sortOrder: projectMetrics.sortOrder })
+      .from(projectMetrics)
+      .where(eq(projectMetrics.projectId, id));
+    const nextOrder = existing.reduce((max, row) => Math.max(max, row.sortOrder), -1) + 1;
+
+    const [created] = await db
+      .insert(projectMetrics)
+      .values({
+        projectId: id,
+        label: parsed.data.label,
+        value: parsed.data.value,
+        sortOrder: parsed.data.sortOrder ?? nextOrder,
+      })
+      .returning();
+
+    return reply.code(201).send(mapMetric(created!));
+  });
+
+  app.patch('/api/admin/metrics/:metricId', async (request, reply) => {
+    const { metricId } = request.params as { metricId: string };
+    const parsed = updateProjectMetricSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+    if (Object.keys(parsed.data).length === 0) {
+      return reply.code(400).send({ error: 'Provide at least one field to update.' });
+    }
+
+    const [existing] = await db
+      .select()
+      .from(projectMetrics)
+      .where(eq(projectMetrics.id, metricId));
+    if (!existing) {
+      return reply.code(404).send({ error: 'Metric not found' });
+    }
+
+    const [updated] = await db
+      .update(projectMetrics)
+      .set(parsed.data)
+      .where(eq(projectMetrics.id, metricId))
+      .returning();
+    return mapMetric(updated!);
+  });
+
+  app.delete('/api/admin/metrics/:metricId', async (request, reply) => {
+    const { metricId } = request.params as { metricId: string };
+    const [existing] = await db
+      .select()
+      .from(projectMetrics)
+      .where(eq(projectMetrics.id, metricId));
+    if (!existing) {
+      return reply.code(404).send({ error: 'Metric not found' });
+    }
+    await db.delete(projectMetrics).where(eq(projectMetrics.id, metricId));
+    return { ok: true, deleted: { id: existing.id, projectId: existing.projectId } };
+  });
+
   app.delete('/api/admin/media/:assetId', async (request, reply) => {
     const { assetId } = request.params as { assetId: string };
     const [asset] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, assetId));
@@ -929,9 +1280,145 @@ export async function registerAdminRoutes(
     return { downloadUrl, expiresInSeconds: 300 };
   });
 
-  app.post('/api/admin/revalidate', async () => {
+  /** Deletes one snapshot and its bundle. Pending snapshots are owned by the worker. */
+  app.delete('/api/admin/snapshots/:snapshotId', async (request, reply) => {
+    const { snapshotId } = request.params as { snapshotId: string };
+    const [snapshot] = await db
+      .select()
+      .from(backupSnapshots)
+      .where(eq(backupSnapshots.id, snapshotId));
+    if (!snapshot) {
+      return reply.code(404).send({ error: 'Snapshot not found' });
+    }
+    if (snapshot.status === 'pending') {
+      return reply.code(409).send({
+        error: 'Snapshot is still being written by the sync worker. Wait for it to complete or fail first.',
+      });
+    }
+
+    if (snapshot.bundleObjectKey) {
+      await storage.deleteObject(snapshot.bundleObjectKey).catch(() => undefined);
+    }
+    await db.delete(backupSnapshots).where(eq(backupSnapshots.id, snapshotId));
+
+    return {
+      ok: true,
+      deleted: {
+        id: snapshot.id,
+        projectId: snapshot.projectId,
+        status: snapshot.status,
+        sizeBytes: snapshot.sizeBytes,
+      },
+    };
+  });
+
+  /**
+   * Manually prunes snapshots. Defaults to failed rows only and `dryRun: true`,
+   * because deleting completed backups is irreversible. `keepLatest` keeps the
+   * newest N matching rows per project.
+   */
+  app.post('/api/admin/snapshots/prune', async (request, reply) => {
+    const parsed = pruneSnapshotsSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+    const { projectId, status, keepLatest, olderThanDays, dryRun } = parsed.data;
+
+    const rows = projectId
+      ? await db
+          .select()
+          .from(backupSnapshots)
+          .where(eq(backupSnapshots.projectId, projectId))
+          .orderBy(desc(backupSnapshots.createdAt))
+      : await db.select().from(backupSnapshots).orderBy(desc(backupSnapshots.createdAt));
+
+    const cutoff =
+      olderThanDays === undefined ? null : Date.now() - olderThanDays * 24 * 60 * 60 * 1000;
+
+    const matched = rows.filter((row) => {
+      if (row.status === 'pending') return false;
+      if (status !== 'all' && row.status !== status) return false;
+      if (cutoff !== null && row.createdAt.getTime() >= cutoff) return false;
+      return true;
+    });
+
+    const keptByProject = new Map<string, number>();
+    const targets: typeof matched = [];
+    for (const row of matched) {
+      const kept = keptByProject.get(row.projectId) ?? 0;
+      if (kept < keepLatest) {
+        keptByProject.set(row.projectId, kept + 1);
+        continue;
+      }
+      targets.push(row);
+    }
+
+    const bytesReclaimed = targets.reduce((sum, row) => sum + (row.sizeBytes ?? 0), 0);
+    const summary = targets.map((row) => ({
+      id: row.id,
+      projectId: row.projectId,
+      status: row.status,
+      sizeBytes: row.sizeBytes,
+      createdAt: row.createdAt.toISOString(),
+    }));
+
+    if (!dryRun) {
+      for (const row of targets) {
+        if (row.bundleObjectKey) {
+          await storage.deleteObject(row.bundleObjectKey).catch(() => undefined);
+        }
+        await db.delete(backupSnapshots).where(eq(backupSnapshots.id, row.id));
+      }
+    }
+
+    return {
+      dryRun,
+      matched: matched.length,
+      deletedCount: targets.length,
+      bytesReclaimed,
+      snapshots: summary,
+    };
+  });
+
+  app.get('/api/admin/sync/queue', async () => worker.getQueueState());
+
+  app.delete('/api/admin/sync/queue/:projectId', async (request, reply) => {
+    const { projectId } = request.params as { projectId: string };
+    const removed = worker.cancel(projectId);
+    if (!removed) {
+      return reply.code(404).send({
+        error: 'Project is not queued. A job that is already running cannot be cancelled.',
+      });
+    }
+    return { ok: true, projectId };
+  });
+
+  app.post('/api/admin/revalidate', async (request, reply) => {
+    const parsed = revalidatePayloadSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+    const { slugs, paths, tags } = parsed.data;
+    const selective = slugs.length > 0 || paths.length > 0 || tags.length > 0;
+
+    // A selective purge leaves the stored manifest untouched; it only expires
+    // the named routes/tags. A plain call keeps the original full rebuild.
+    if (selective) {
+      await triggerFrontendRevalidate({ slugs, paths, tags });
+      return {
+        ok: true,
+        selective: true,
+        revalidated: { slugs, paths, tags },
+        note: 'The shared manifest entry points and the requested targets were purged. The public manifest JSON was not rebuilt.',
+      };
+    }
+
     await publishAndRevalidate(db, storage, []);
-    return { ok: true };
+    return {
+      ok: true,
+      selective: false,
+      revalidated: { slugs: [], paths: ['/', '/sitemap.xml'], tags: ['public-manifest'] },
+    };
   });
 
   // Writing / Blog routes

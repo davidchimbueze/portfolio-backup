@@ -20,8 +20,13 @@ async function start(): Promise<void> {
   const github = new GitHubAppClient();
   const worker = new SyncWorker(db, storage, github);
   const poller = new RepoPoller(db, github, worker);
+  const backgroundJobsEnabled = process.env.DISABLE_BACKGROUND_JOBS !== 'true';
 
-  await worker.recoverStaleOnStartup();
+  if (backgroundJobsEnabled) {
+    await worker.recoverStaleOnStartup();
+  } else {
+    console.log('[startup] Background jobs disabled by DISABLE_BACKGROUND_JOBS');
+  }
 
   app.get('/health', async () => ({ ok: true }));
 
@@ -29,7 +34,9 @@ async function start(): Promise<void> {
   await registerAdminRoutes(app, db, storage, github, worker);
   await registerWebhookRoutes(app, db, worker);
 
-  poller.start();
+  if (backgroundJobsEnabled) {
+    poller.start();
+  }
 
   const port = Number(process.env.PORT ?? 4000);
   await app.listen({ port, host: '0.0.0.0' });

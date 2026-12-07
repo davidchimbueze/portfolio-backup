@@ -3,9 +3,14 @@ import {
   MAX_MEDIA_SIZE_BYTES,
   branchRefsSchema,
   confirmMediaSchema,
+  createProjectSchema,
   gitShaSchema,
   presignMediaSchema,
+  pruneSnapshotsSchema,
+  reorderMediaSchema,
+  revalidatePayloadSchema,
   slugSchema,
+  updateMediaSchema,
 } from '../src/schemas.js';
 
 describe('shared schemas', () => {
@@ -67,5 +72,40 @@ describe('shared schemas', () => {
   it('validates slugs', () => {
     expect(slugSchema.parse('my-portfolio-1')).toBe('my-portfolio-1');
     expect(() => slugSchema.parse('My_Portfolio')).toThrow();
+  });
+
+  it('defaults manual projects to private drafts with empty collections', () => {
+    const parsed = createProjectSchema.parse({ slug: 'client-work', title: 'Client Work' });
+    expect(parsed.visibility).toBe('private');
+    expect(parsed.sections).toEqual([]);
+    expect(parsed.metrics).toEqual([]);
+    expect(parsed.status).toBe('shipped');
+    expect(() => createProjectSchema.parse({ slug: 'Bad Slug', title: 'x' })).toThrow();
+  });
+
+  it('only allows project media roles in media updates', () => {
+    expect(updateMediaSchema.parse({ role: 'cover' }).role).toBe('cover');
+    expect(() => updateMediaSchema.parse({ role: 'avatar' })).toThrow();
+    expect(
+      reorderMediaSchema.parse({ assetIds: ['11111111-1111-4111-8111-111111111111'] }).assetIds
+    ).toHaveLength(1);
+  });
+
+  it('defaults snapshot pruning to a failed-only dry run', () => {
+    const parsed = pruneSnapshotsSchema.parse({});
+    expect(parsed.status).toBe('failed');
+    expect(parsed.dryRun).toBe(true);
+    expect(parsed.keepLatest).toBe(0);
+  });
+
+  it('accepts selective revalidation targets but rejects protocol-relative paths', () => {
+    const parsed = revalidatePayloadSchema.parse({
+      slugs: ['my-portfolio'],
+      paths: ['/projects/my-portfolio'],
+      tags: ['public-manifest'],
+    });
+    expect(parsed.paths).toEqual(['/projects/my-portfolio']);
+    expect(() => revalidatePayloadSchema.parse({ paths: ['//evil.example'] })).toThrow();
+    expect(() => revalidatePayloadSchema.parse({ paths: ['no-slash'] })).toThrow();
   });
 });

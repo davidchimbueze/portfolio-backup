@@ -50,6 +50,35 @@ export function verifyBootstrapSetupToken(provided: string | undefined, expected
   return timingSafeStringEqual(provided, expected);
 }
 
+/**
+ * Hashes an Owner API Token for storage. The plaintext token is never stored
+ * server-side; only this SHA-256 hex digest is kept in ADMIN_API_TOKEN_HASH.
+ */
+export function hashApiToken(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
+/**
+ * Verifies a presented token against the stored SHA-256 hex hash in constant
+ * time. Missing values and malformed hashes fail closed.
+ */
+export function verifyApiTokenHash(
+  token: string | undefined | null,
+  expectedHash: string | undefined | null
+): boolean {
+  if (!token || !expectedHash) {
+    return false;
+  }
+  const normalized = expectedHash
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(normalized)) {
+    return false;
+  }
+  return timingSafeStringEqual(hashApiToken(token), normalized);
+}
+
 /** Creates an HMAC-signed 7-day owner session cookie value. */
 export function createSessionToken(secret: string, nowSeconds = Math.floor(Date.now() / 1000)): string {
   const payload: SessionPayload = {

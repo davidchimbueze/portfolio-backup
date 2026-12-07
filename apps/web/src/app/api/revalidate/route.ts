@@ -29,6 +29,12 @@ export async function POST(request: NextRequest) {
   for (const slug of parsed.data.slugs) {
     revalidatePath(`/projects/${slug}`);
   }
+  for (const path of parsed.data.paths) {
+    revalidatePath(path);
+  }
+  for (const tag of parsed.data.tags) {
+    revalidateTag(tag);
+  }
 
   return NextResponse.json({ revalidated: true });
 }

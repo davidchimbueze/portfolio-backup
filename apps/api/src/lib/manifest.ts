@@ -90,7 +90,11 @@ export function buildPublicProjectFromRows(
     demoVideoUrl: proj.demoVideoUrl || null,
     docsUrl: proj.docsUrl || null,
     // Privacy fix: never expose private repo URLs unless explicitly opted in.
-    repoUrl: proj.showRepoLink ? `https://github.com/${proj.githubFullName}` : null,
+    // Manual case studies have no GitHub repository, so they always return null.
+    repoUrl:
+      proj.showRepoLink && proj.githubFullName
+        ? `https://github.com/${proj.githubFullName}`
+        : null,
     seoTitle: proj.seoTitle || proj.title,
     seoDescription: proj.seoDescription || proj.summary,
     coverMedia,
@@ -227,7 +231,7 @@ export async function publishAndRevalidate(
   const manifest = await buildPublicManifest(db, storage);
   await storage.publishPublicManifest(manifest);
   try {
-    await triggerFrontendRevalidate(affectedSlugs);
+    await triggerFrontendRevalidate({ slugs: affectedSlugs });
   } catch (err) {
     console.error('[revalidate] Failed to notify frontend:', err);
   }

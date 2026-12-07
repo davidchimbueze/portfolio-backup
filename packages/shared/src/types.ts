@@ -4,6 +4,7 @@ export type SyncTriggerSource = 'webhook' | 'poll' | 'manual';
 export type AvailabilityStatus = 'open' | 'limited' | 'unavailable';
 export type ProjectStatus = 'shipped' | 'in_progress' | 'archived';
 export type PublishState = 'draft' | 'published';
+export type ProjectSource = 'github' | 'manual';
 export type SectionKind = 'problem' | 'approach' | 'architecture' | 'outcome' | 'custom';
 export type MediaRole = 'cover' | 'gallery' | 'architecture' | 'avatar' | 'resume' | 'og';
 
@@ -207,8 +208,11 @@ export interface AdminProjectDTO {
   publishState: PublishState;
   lockedFields: string[];
   visibility: ProjectVisibility;
-  githubRepoId: number;
+  /** Null for manual (non-GitHub) case studies. */
+  githubRepoId: number | null;
   githubFullName: string;
+  /** How the project entered the portfolio: a GitHub connection or manual authoring. */
+  source: ProjectSource;
   trackedBranches: string[];
   retentionLimit: number;
   latestSnapshot: BackupSnapshotDTO | null;

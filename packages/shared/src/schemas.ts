@@ -75,6 +75,56 @@ export const projectMetricInputSchema = z.object({
   sortOrder: z.number().int().min(0).default(0),
 });
 
+/**
+ * Creates a portfolio case study without connecting a GitHub repository.
+ * Manual projects have no backup source; they exist for work that cannot be
+ * mirrored from GitHub (client work, private contracts, design studies).
+ */
+export const createProjectSchema = z.object({
+  slug: slugSchema,
+  title: z.string().min(1).max(160),
+  tagline: z.string().max(240).default(''),
+  summary: z.string().max(500).default(''),
+  contentMd: z.string().max(50_000).default(''),
+  category: z.string().max(80).default('Engineering'),
+  status: z.enum(['shipped', 'in_progress', 'archived']).default('shipped'),
+  role: z.string().max(120).default(''),
+  teamSize: z.string().max(40).default(''),
+  startedOn: z.string().max(40).default(''),
+  endedOn: z.string().max(40).default(''),
+  featured: z.boolean().default(false),
+  sortOrder: z.number().int().min(0).default(0),
+  techStack: z.array(z.string().min(1).max(60)).max(30).default([]),
+  liveUrl: z.string().max(300).default(''),
+  demoVideoUrl: z.string().max(300).default(''),
+  docsUrl: z.string().max(300).default(''),
+  seoTitle: z.string().max(160).default(''),
+  seoDescription: z.string().max(300).default(''),
+  lockedFields: z.array(z.string().min(1).max(60)).max(30).default([]),
+  visibility: z.enum(['private', 'public']).default('private'),
+  sections: z.array(projectSectionInputSchema).max(20).default([]),
+  metrics: z.array(projectMetricInputSchema).max(20).default([]),
+});
+
+/** Creates one case-study section on an existing project. */
+export const createProjectSectionSchema = z.object({
+  kind: z.enum(['problem', 'approach', 'architecture', 'outcome', 'custom']),
+  title: z.string().min(1).max(120),
+  bodyMd: z.string().max(50_000),
+  sortOrder: z.number().int().min(0).optional(),
+});
+
+export const updateProjectSectionSchema = createProjectSectionSchema.partial();
+
+/** Creates one metric callout on an existing project. */
+export const createProjectMetricSchema = z.object({
+  label: z.string().min(1).max(80),
+  value: z.string().min(1).max(60),
+  sortOrder: z.number().int().min(0).optional(),
+});
+
+export const updateProjectMetricSchema = createProjectMetricSchema.partial();
+
 export const updateProjectSchema = z.object({
   title: z.string().min(1).max(160).optional(),
   tagline: z.string().max(240).optional(),
@@ -129,6 +179,23 @@ export const confirmMediaSchema = presignMediaSchema.extend({
   objectKey: z.string().min(1),
 });
 
+/** Project media can only be reclassified among the three project-level roles. */
+export const projectMediaRoleSchema = z.enum(['cover', 'gallery', 'architecture']);
+
+export const updateMediaSchema = z.object({
+  filename: z.string().min(1).max(255).optional(),
+  altText: z.string().max(300).optional(),
+  caption: z.string().max(300).optional(),
+  role: projectMediaRoleSchema.optional(),
+  sortOrder: z.number().int().min(0).max(10_000).optional(),
+  isPublicCover: z.boolean().optional(),
+});
+
+export const reorderMediaSchema = z.object({
+  /** Complete ordered list of asset ids for the project. */
+  assetIds: z.array(z.string().uuid()).min(1).max(200),
+});
+
 export const siteMediaKindSchema = z.enum(['avatar', 'resume', 'og']);
 
 const siteMediaBaseSchema = z.object({
@@ -177,6 +244,31 @@ export const confirmSiteMediaSchema = siteMediaBaseSchema
 
 export type SiteMediaKind = z.infer<typeof siteMediaKindSchema>;
 
+/**
+ * Selects backup snapshots for manual pruning. `keepLatest` protects the newest
+ * snapshots per project before the status/age filters remove the rest.
+ */
+export const pruneSnapshotsSchema = z.object({
+  projectId: z.string().uuid().optional(),
+  status: z.enum(['failed', 'completed', 'all']).default('failed'),
+  keepLatest: z.number().int().min(0).max(100).default(0),
+  olderThanDays: z.number().int().min(0).max(3650).optional(),
+  dryRun: z.boolean().default(true),
+});
+
 export const revalidatePayloadSchema = z.object({
-  slugs: z.array(z.string().min(1)).default([]),
+  slugs: z.array(slugSchema).max(100).default([]),
+  paths: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .max(300)
+        .refine((value) => value.startsWith('/') && !value.startsWith('//'), {
+          message: 'Paths must start with a single "/"',
+        })
+    )
+    .max(100)
+    .default([]),
+  tags: z.array(z.string().min(1).max(100).regex(/^[a-zA-Z0-9:_.-]+$/)).max(50).default([]),
 });

@@ -72,6 +72,35 @@ export class SyncWorker {
     void this.drain();
   }
 
+  /** Snapshot of in-process queue state for the admin console. */
+  public getQueueState(): {
+    running: boolean;
+    queued: Array<{ position: number; projectId: string; triggerSource: SyncTriggerSource }>;
+  } {
+    return {
+      running: this.running,
+      queued: this.queue.map((job, index) => ({
+        position: index + 1,
+        projectId: job.projectId,
+        triggerSource: job.triggerSource,
+      })),
+    };
+  }
+
+  /**
+   * Removes a queued job. A job that already started cannot be cancelled —
+   * the caller gets `false` so the API can return a precise 404/409.
+   */
+  public cancel(projectId: string): boolean {
+    const index = this.queue.findIndex((job) => job.projectId === projectId);
+    if (index === -1) {
+      return false;
+    }
+    this.queue.splice(index, 1);
+    this.queuedProjectIds.delete(projectId);
+    return true;
+  }
+
   private async drain(): Promise<void> {
     if (this.running) return;
     this.running = true;

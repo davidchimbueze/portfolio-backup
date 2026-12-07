@@ -89,8 +89,11 @@ export const projects = pgTable(
     publishedSnapshot: jsonb('published_snapshot').$type<PublicProjectDTO | null>(),
     lockedFields: text('locked_fields').array().notNull().default(sql`'{}'::text[]`),
     visibility: projectVisibilityEnum('visibility').notNull().default('private'),
-    githubRepoId: bigint('github_repo_id', { mode: 'number' }).notNull().unique(),
-    githubFullName: text('github_full_name').notNull(),
+    /** Null for manual case studies that are not backed by a GitHub repository. */
+    githubRepoId: bigint('github_repo_id', { mode: 'number' }).unique(),
+    githubFullName: text('github_full_name').notNull().default(''),
+    /** 'github' for connected repositories, 'manual' for authored case studies. */
+    source: text('source').notNull().default('github'),
     trackedBranches: text('tracked_branches').array().notNull().default(sql`'{}'::text[]`),
     retentionLimit: integer('retention_limit').notNull().default(10),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
