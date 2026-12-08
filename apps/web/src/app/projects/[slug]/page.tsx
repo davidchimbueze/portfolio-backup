@@ -140,24 +140,24 @@ export default async function ProjectDetailPage({
             </div>
 
             <div className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-10 lg:px-20">
-              <figure className="inline-block max-w-full overflow-hidden border border-rule bg-surface">
+              <figure className="w-full overflow-hidden border border-rule bg-surface p-3 sm:p-6">
                 {project.coverMedia ? (
                   <a
                     href={project.coverMedia.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block max-w-full"
+                    className="block w-full"
                     title="Open full-resolution image"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={project.coverMedia.url}
                       alt={project.coverMedia.altText || `${project.title} cover`}
-                      className="block h-auto max-w-full"
+                      className="mx-auto block h-auto max-w-full"
                     />
                   </a>
                 ) : (
-                  <div className="aspect-[1280/620] w-[1280px] max-w-full">
+                  <div className="aspect-[1280/620] w-full">
                     <ProjectPlate project={project} />
                   </div>
                 )}
@@ -324,41 +324,57 @@ export default async function ProjectDetailPage({
 
             {/* Media */}
             {project.media.length > 0 && (
-              <section aria-label="Project media" className="grid gap-10 border-b border-rule py-12">
-                {project.media.map((asset) => (
-                  <figure key={asset.id} className="min-w-0">
-                    {asset.mimeType.startsWith('image/') ? (
-                      <a
-                        href={asset.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-block max-w-full overflow-hidden border border-rule bg-surface"
-                        title="Open full-resolution image"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={asset.url}
-                          alt={asset.altText || asset.filename}
-                          className="block h-auto max-w-full"
-                        />
-                      </a>
-                    ) : (
-                      <a
-                        href={asset.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block border border-rule bg-surface p-5 font-mono text-[10px] uppercase tracking-[0.12em] text-accent"
-                      >
-                        {asset.filename} ↗
-                      </a>
-                    )}
-                    {asset.caption && (
-                      <figcaption className="mt-2 font-mono text-[8.5px] uppercase tracking-[0.14em] text-muted">
-                        {asset.caption}
+              <section
+                aria-label="Project media"
+                className="grid gap-6 border-b border-rule py-12 md:grid-cols-[220px_minmax(0,1fr)] md:gap-16"
+              >
+                <div>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-accent">Figures</p>
+                </div>
+                <div className="min-w-0 space-y-10">
+                  {project.media.map((asset) => (
+                    <figure key={asset.id} className="min-w-0">
+                      {asset.mimeType.startsWith('image/') ? (
+                        <a
+                          href={asset.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block w-full overflow-hidden border border-rule bg-surface p-3 sm:p-6"
+                          title="Open full-resolution image"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={asset.url}
+                            alt={asset.altText || asset.filename}
+                            className="mx-auto block h-auto max-w-full"
+                          />
+                        </a>
+                      ) : (
+                        <a
+                          href={asset.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block border border-rule bg-surface p-5 font-mono text-[10px] uppercase tracking-[0.12em] text-accent"
+                        >
+                          {asset.filename} ↗
+                        </a>
+                      )}
+                      <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[8.5px] uppercase tracking-[0.14em] text-muted">
+                        <span>{asset.caption || asset.filename}</span>
+                        {asset.mimeType.startsWith('image/') && (
+                          <a
+                            href={asset.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-ink hover:text-accent"
+                          >
+                            Open full size ↗
+                          </a>
+                        )}
                       </figcaption>
-                    )}
-                  </figure>
-                ))}
+                    </figure>
+                  ))}
+                </div>
               </section>
             )}
 

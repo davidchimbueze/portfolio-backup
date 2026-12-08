@@ -1,6 +1,7 @@
-const DEFAULT_MAX_EDGE = 1600;
-const DEFAULT_QUALITY = 0.82;
+const DEFAULT_MAX_EDGE = 2400;
+const DEFAULT_QUALITY = 0.9;
 const SKIP_BELOW_BYTES = 400 * 1024;
+const SKIP_PNG_BELOW_BYTES = 2 * 1024 * 1024;
 
 export interface CompressImageOptions {
   /** Longest edge in pixels. Aspect ratio is always preserved. */
@@ -21,6 +22,9 @@ export async function compressImage(
   { maxEdge = DEFAULT_MAX_EDGE, quality = DEFAULT_QUALITY }: CompressImageOptions = {}
 ): Promise<File> {
   if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+    return file;
+  }
+  if (file.type === 'image/png' && file.size <= SKIP_PNG_BELOW_BYTES) {
     return file;
   }
 
