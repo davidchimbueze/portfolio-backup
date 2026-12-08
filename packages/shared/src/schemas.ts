@@ -5,6 +5,7 @@ export const ALLOWED_MEDIA_MIME_TYPES = [
   'image/png',
   'image/webp',
   'image/avif',
+  'image/svg+xml',
   'video/mp4',
   'application/pdf',
 ] as const;

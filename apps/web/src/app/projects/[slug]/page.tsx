@@ -153,7 +153,11 @@ export default async function ProjectDetailPage({
                     <img
                       src={project.coverMedia.url}
                       alt={project.coverMedia.altText || `${project.title} cover`}
-                      className="mx-auto block h-auto max-w-full"
+                      className={
+                        project.coverMedia.mimeType === 'image/svg+xml'
+                          ? 'mx-auto block h-auto w-full'
+                          : 'mx-auto block h-auto max-w-full'
+                      }
                     />
                   </a>
                 ) : (
@@ -346,7 +350,11 @@ export default async function ProjectDetailPage({
                           <img
                             src={asset.url}
                             alt={asset.altText || asset.filename}
-                            className="mx-auto block h-auto max-w-full"
+                            className={
+                              asset.mimeType === 'image/svg+xml'
+                                ? 'mx-auto block h-auto w-full'
+                                : 'mx-auto block h-auto max-w-full'
+                            }
                           />
                         </a>
                       ) : (

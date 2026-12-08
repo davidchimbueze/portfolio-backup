@@ -214,7 +214,7 @@ export async function runSmartImport(
         });
         if (!imgRes.ok) continue;
         const mimeType = imgRes.headers.get('content-type')?.split(';')[0] ?? 'image/png';
-        if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(mimeType)) continue;
+        if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml'].includes(mimeType)) continue;
         const buf = Buffer.from(await imgRes.arrayBuffer());
         if (buf.length === 0 || buf.length > 10_485_760) continue;
 
