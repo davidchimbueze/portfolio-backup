@@ -158,6 +158,7 @@ export default async function ProjectDetailPage({
                       sizes="(max-width: 1280px) 100vw, 1280px"
                       className="h-auto w-full object-contain"
                       priority
+                      unoptimized
                     />
                   </a>
                 ) : (
@@ -310,6 +311,7 @@ export default async function ProjectDetailPage({
                           height={900}
                           sizes="(max-width: 1280px) 100vw, 1280px"
                           className="h-auto w-full object-contain"
+                          unoptimized
                         />
                       </a>
                     ) : (
