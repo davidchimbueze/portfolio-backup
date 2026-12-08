@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Markdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
+import remarkGfm from 'remark-gfm';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { fetchPublicManifest } from '@/lib/api';
@@ -72,7 +73,7 @@ export default async function WritingPostPage({
 
           <div className="mx-auto max-w-[820px] px-5 py-12 sm:px-10">
             <div className="editorial-copy">
-              <Markdown rehypePlugins={[rehypeSanitize]}>{post.contentMd}</Markdown>
+              <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>{post.contentMd}</Markdown>
             </div>
           </div>
         </article>

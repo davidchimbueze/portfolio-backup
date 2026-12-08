@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Markdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
+import remarkGfm from 'remark-gfm';
 import { ProjectPlate } from '@/components/ProjectPlate';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -207,7 +208,7 @@ export default async function ProjectDetailPage({
                         {section.title}
                       </h2>
                       <div className="editorial-copy mt-5">
-                        <Markdown rehypePlugins={[rehypeSanitize]}>{section.bodyMd}</Markdown>
+                        <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>{section.bodyMd}</Markdown>
                       </div>
                     </div>
                   </section>
@@ -216,7 +217,7 @@ export default async function ProjectDetailPage({
             ) : project.contentMd ? (
               <section className="border-b border-rule py-12 md:py-16">
                 <div className="editorial-copy max-w-[72ch]">
-                  <Markdown rehypePlugins={[rehypeSanitize]}>{project.contentMd}</Markdown>
+                  <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>{project.contentMd}</Markdown>
                 </div>
               </section>
             ) : (

@@ -487,7 +487,11 @@ export default function AdminProjectEditorPage() {
             <input type="checkbox" checked={isPublicCover} onChange={(e) => setIsPublicCover(e.target.checked)} className="accent-emerald-500" />
             Set as public cover
           </label>
-          <input type="file" onChange={handleFileUpload} className="font-mono text-xs text-gray-300" />
+          <input
+            type="file"
+            onChange={handleFileUpload}
+            className="block cursor-pointer font-mono text-xs text-gray-300 file:mr-4 file:cursor-pointer file:rounded-[2px] file:border file:border-emerald-500/40 file:bg-emerald-500/15 file:px-4 file:py-2 file:font-mono file:text-[11px] file:font-semibold file:uppercase file:tracking-[0.1em] file:text-emerald-300 file:transition-colors hover:file:border-emerald-400 hover:file:bg-emerald-500/25"
+          />
         </div>
         <ul className="divide-y divide-[#232834] text-sm">
           {detail.mediaAssets.map((a) => (

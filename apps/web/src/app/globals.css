@@ -159,19 +159,32 @@ pre,
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  display: block;
+  overflow-x: auto;
+}
+.editorial-copy thead {
+  background: var(--color-paper-deep);
 }
 .editorial-copy th,
 .editorial-copy td {
   border-bottom: 1px solid var(--color-rule);
-  padding: 0.6rem 0.5rem;
+  padding: 0.7rem 0.9rem;
   text-align: left;
+  white-space: nowrap;
 }
 .editorial-copy th {
   font-family: var(--font-mono);
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-muted);
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--color-ink);
+}
+.editorial-copy tbody tr:hover {
+  background: var(--color-paper);
 }
 
 @media (prefers-reduced-motion: reduce) {
