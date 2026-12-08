@@ -187,7 +187,11 @@ export default async function ProjectDetailPage({
 
           {project.metrics.length > 0 && (
             <section aria-label="Project results" className="border-b border-rule">
-              <div className="mx-auto grid max-w-[1280px] gap-8 px-5 py-12 sm:grid-cols-3 sm:px-10 lg:px-20">
+              <div
+                className={`mx-auto grid max-w-[1280px] gap-8 px-5 py-12 sm:px-10 lg:px-20 ${
+                  project.metrics.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
+                }`}
+              >
                 {project.metrics.map((metric) => (
                   <div key={metric.id}>
                     <p className="font-display text-[clamp(2.6rem,4.6vw,3.6rem)] leading-none text-ink">
