@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Markdown from 'react-markdown';
@@ -141,35 +140,43 @@ export default async function ProjectDetailPage({
             </div>
 
             <div className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-10 lg:px-20">
-              <figure className="overflow-hidden border border-rule bg-surface">
+              <figure className="inline-block max-w-full overflow-hidden border border-rule bg-surface">
                 {project.coverMedia ? (
                   <a
                     href={project.coverMedia.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block w-full"
+                    className="block max-w-full"
                     title="Open full-resolution image"
                   >
-                    <Image
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
                       src={project.coverMedia.url}
                       alt={project.coverMedia.altText || `${project.title} cover`}
-                      width={1600}
-                      height={900}
-                      sizes="(max-width: 1280px) 100vw, 1280px"
-                      className="h-auto w-full object-contain"
-                      priority
-                      unoptimized
+                      className="block h-auto max-w-full"
                     />
                   </a>
                 ) : (
-                  <div className="aspect-[1280/620]">
+                  <div className="aspect-[1280/620] w-[1280px] max-w-full">
                     <ProjectPlate project={project} />
                   </div>
                 )}
               </figure>
-              <figcaption className="mt-2 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
+              <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
                 <span>{project.coverMedia?.caption || 'Schematic plate — not live data'}</span>
-                <span>{project.category || 'Engineering'}</span>
+                <span className="flex items-center gap-4">
+                  {project.coverMedia && (
+                    <a
+                      href={project.coverMedia.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-ink hover:text-accent"
+                    >
+                      Open full size ↗
+                    </a>
+                  )}
+                  <span>{project.category || 'Engineering'}</span>
+                </span>
               </figcaption>
             </div>
           </header>
@@ -208,8 +215,20 @@ export default async function ProjectDetailPage({
                       <h2 className="font-display text-[clamp(1.8rem,3vw,2.4rem)] leading-tight text-ink">
                         {section.title}
                       </h2>
-                      <div className="editorial-copy mt-5">
-                        <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>{section.bodyMd}</Markdown>
+                      <div className="editorial-copy mt-5 min-w-0">
+                        <Markdown
+                          remarkPlugins={[remarkGfm]}
+                          rehypePlugins={[rehypeSanitize]}
+                          components={{
+                            table: ({ children }) => (
+                              <div className="my-6 w-full overflow-x-auto border border-rule bg-surface">
+                                <table className="w-max min-w-full border-collapse">{children}</table>
+                              </div>
+                            ),
+                          }}
+                        >
+                          {section.bodyMd}
+                        </Markdown>
                       </div>
                     </div>
                   </section>
@@ -218,7 +237,19 @@ export default async function ProjectDetailPage({
             ) : project.contentMd ? (
               <section className="border-b border-rule py-12 md:py-16">
                 <div className="editorial-copy max-w-[72ch]">
-                  <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>{project.contentMd}</Markdown>
+                  <Markdown
+                    remarkPlugins={[remarkGfm]}
+                    rehypePlugins={[rehypeSanitize]}
+                    components={{
+                      table: ({ children }) => (
+                        <div className="my-6 w-full overflow-x-auto border border-rule bg-surface">
+                          <table className="w-max min-w-full border-collapse">{children}</table>
+                        </div>
+                      ),
+                    }}
+                  >
+                    {project.contentMd}
+                  </Markdown>
                 </div>
               </section>
             ) : (
@@ -295,23 +326,20 @@ export default async function ProjectDetailPage({
             {project.media.length > 0 && (
               <section aria-label="Project media" className="grid gap-10 border-b border-rule py-12">
                 {project.media.map((asset) => (
-                  <figure key={asset.id}>
+                  <figure key={asset.id} className="min-w-0">
                     {asset.mimeType.startsWith('image/') ? (
                       <a
                         href={asset.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="block overflow-hidden border border-rule bg-surface"
+                        className="inline-block max-w-full overflow-hidden border border-rule bg-surface"
                         title="Open full-resolution image"
                       >
-                        <Image
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
                           src={asset.url}
                           alt={asset.altText || asset.filename}
-                          width={1600}
-                          height={900}
-                          sizes="(max-width: 1280px) 100vw, 1280px"
-                          className="h-auto w-full object-contain"
-                          unoptimized
+                          className="block h-auto max-w-full"
                         />
                       </a>
                     ) : (

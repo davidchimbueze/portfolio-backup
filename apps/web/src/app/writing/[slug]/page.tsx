@@ -73,7 +73,19 @@ export default async function WritingPostPage({
 
           <div className="mx-auto max-w-[820px] px-5 py-12 sm:px-10">
             <div className="editorial-copy">
-              <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>{post.contentMd}</Markdown>
+              <Markdown
+                remarkPlugins={[remarkGfm]}
+                rehypePlugins={[rehypeSanitize]}
+                components={{
+                  table: ({ children }) => (
+                    <div className="my-6 w-full overflow-x-auto border border-rule bg-surface">
+                      <table className="w-max min-w-full border-collapse">{children}</table>
+                    </div>
+                  ),
+                }}
+              >
+                {post.contentMd}
+              </Markdown>
             </div>
           </div>
         </article>

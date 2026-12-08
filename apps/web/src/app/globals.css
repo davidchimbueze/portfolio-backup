@@ -156,14 +156,9 @@ pre,
   margin: 2.5em 0;
 }
 .editorial-copy table {
-  width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  display: block;
-  overflow-x: auto;
 }
 .editorial-copy thead {
   background: var(--color-paper-deep);
