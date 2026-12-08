@@ -140,18 +140,25 @@ export default async function ProjectDetailPage({
             </div>
 
             <div className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-10 lg:px-20">
-              <figure className="overflow-hidden border border-rule">
+              <figure className="overflow-hidden border border-rule bg-surface">
                 {project.coverMedia ? (
-                  <div className="relative aspect-[1280/620] w-full">
+                  <a
+                    href={project.coverMedia.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block w-full"
+                    title="Open full-resolution image"
+                  >
                     <Image
                       src={project.coverMedia.url}
                       alt={project.coverMedia.altText || `${project.title} cover`}
-                      fill
+                      width={1600}
+                      height={900}
                       sizes="(max-width: 1280px) 100vw, 1280px"
-                      className="object-cover"
+                      className="h-auto w-full object-contain"
                       priority
                     />
-                  </div>
+                  </a>
                 ) : (
                   <div className="aspect-[1280/620]">
                     <ProjectPlate project={project} />
@@ -284,19 +291,26 @@ export default async function ProjectDetailPage({
 
             {/* Media */}
             {project.media.length > 0 && (
-              <section aria-label="Project media" className="grid gap-8 border-b border-rule py-12 sm:grid-cols-2">
+              <section aria-label="Project media" className="grid gap-10 border-b border-rule py-12">
                 {project.media.map((asset) => (
                   <figure key={asset.id}>
                     {asset.mimeType.startsWith('image/') ? (
-                      <div className="relative aspect-[3/2] w-full overflow-hidden border border-rule bg-sand">
+                      <a
+                        href={asset.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block overflow-hidden border border-rule bg-surface"
+                        title="Open full-resolution image"
+                      >
                         <Image
                           src={asset.url}
                           alt={asset.altText || asset.filename}
-                          fill
-                          sizes="(max-width: 768px) 100vw, 50vw"
-                          className="object-cover"
+                          width={1600}
+                          height={900}
+                          sizes="(max-width: 1280px) 100vw, 1280px"
+                          className="h-auto w-full object-contain"
                         />
-                      </div>
+                      </a>
                     ) : (
                       <a
                         href={asset.url}
