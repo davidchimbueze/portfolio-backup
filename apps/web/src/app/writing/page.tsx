@@ -27,6 +27,14 @@ export default async function WritingIndexPage() {
             <p className="mt-5 max-w-[54ch] text-lg leading-relaxed text-secondary">
               Longer-form thinking on forecasting, agent tooling and infrastructure by {site.ownerName}.
             </p>
+            <p className="mt-6">
+              <a
+                href="/writing/rss.xml"
+                className="font-mono text-[10px] uppercase tracking-[0.16em] text-secondary underline-offset-4 transition-colors hover:text-accent hover:underline"
+              >
+                Subscribe (RSS) <span aria-hidden="true">↗</span>
+              </a>
+            </p>
           </div>
         </section>
 

@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import type { Readable } from 'node:stream';
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -86,6 +88,82 @@ export class StorageClient {
         ContentType: contentType,
       })
     );
+  }
+
+  public async uploadBuffer(
+    objectKey: string,
+    body: Buffer | Uint8Array,
+    contentType: string,
+    cacheControl?: string
+  ): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucketForKey(objectKey),
+        Key: objectKey,
+        Body: body,
+        ContentType: contentType,
+        ...(cacheControl ? { CacheControl: cacheControl } : {}),
+      })
+    );
+  }
+
+  /** Downloads an object into memory, refusing bodies larger than `maxBytes`. */
+  public async downloadBuffer(objectKey: string, maxBytes = 64 * 1024 * 1024): Promise<Buffer> {
+    const res = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucketForKey(objectKey), Key: objectKey })
+    );
+    if (!res.Body) throw new Error(`Object ${objectKey} has no body`);
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of res.Body as AsyncIterable<Uint8Array>) {
+      const buf = Buffer.from(chunk);
+      total += buf.length;
+      if (total > maxBytes) {
+        throw new Error(`Object ${objectKey} exceeds the ${maxBytes} byte download limit`);
+      }
+      chunks.push(buf);
+    }
+    return Buffer.concat(chunks);
+  }
+
+  /** Streams an object to disk. Used by the restore drill so bundles never sit in memory. */
+  public async downloadToFile(objectKey: string, filePath: string): Promise<void> {
+    const res = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucketForKey(objectKey), Key: objectKey })
+    );
+    if (!res.Body) throw new Error(`Object ${objectKey} has no body`);
+    await pipeline(res.Body as Readable, fs.createWriteStream(filePath));
+  }
+
+  /**
+   * Deletes objects in batches of 1000. Returns the keys that could not be
+   * deleted so callers can keep their database rows and retry later.
+   */
+  public async deleteObjects(objectKeys: string[]): Promise<string[]> {
+    const keysByBucket = new Map<string, string[]>();
+    for (const key of objectKeys) {
+      const bucket = this.bucketForKey(key);
+      const list = keysByBucket.get(bucket) ?? [];
+      list.push(key);
+      keysByBucket.set(bucket, list);
+    }
+
+    const failed: string[] = [];
+    for (const [bucket, keys] of keysByBucket) {
+      for (let i = 0; i < keys.length; i += 1000) {
+        const batch = keys.slice(i, i + 1000);
+        const res = await this.client.send(
+          new DeleteObjectsCommand({
+            Bucket: bucket,
+            Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
+          })
+        );
+        for (const error of res.Errors ?? []) {
+          if (error.Key) failed.push(error.Key);
+        }
+      }
+    }
+    return failed;
   }
 
   public async publishPublicManifest(manifest: PublicSiteManifestDTO): Promise<void> {

@@ -1,10 +1,11 @@
-import { and, desc, eq, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import type { Database } from '../db/index.js';
 import { backupSnapshots } from '../db/schema.js';
 import type { StorageClient } from './s3.js';
 import { computeContentHash } from './snapshot-hash.js';
 
 export const FAILED_SNAPSHOT_RETENTION_DAYS = 7;
+const DELETE_BATCH_SIZE = 500;
 
 export interface DuplicatePruneResult {
   duplicatesRemoved: number;
@@ -12,11 +13,19 @@ export interface DuplicatePruneResult {
   bytesReclaimed: number;
 }
 
+type SnapshotRow = Pick<
+  typeof backupSnapshots.$inferSelect,
+  'id' | 'projectId' | 'contentHash' | 'branchRefs' | 'bundleObjectKey' | 'sizeBytes'
+>;
+
 /**
  * Collapses completed snapshots that contain the same tracked branch heads.
  * The newest row in each group is kept (and given its content hash if the
  * migration could not backfill a duplicate), older rows and their bundles are
  * removed. Pass `dryRun` to report savings without deleting anything.
+ *
+ * Objects are deleted in batches before their rows, so a storage failure never
+ * leaves a paid object behind with no reference pointing at it.
  */
 export async function pruneDuplicateSnapshots(
   db: Database,
@@ -25,7 +34,14 @@ export async function pruneDuplicateSnapshots(
   { dryRun = false }: { dryRun?: boolean } = {}
 ): Promise<DuplicatePruneResult> {
   const rows = await db
-    .select()
+    .select({
+      id: backupSnapshots.id,
+      projectId: backupSnapshots.projectId,
+      contentHash: backupSnapshots.contentHash,
+      branchRefs: backupSnapshots.branchRefs,
+      bundleObjectKey: backupSnapshots.bundleObjectKey,
+      sizeBytes: backupSnapshots.sizeBytes,
+    })
     .from(backupSnapshots)
     .where(
       and(
@@ -36,9 +52,8 @@ export async function pruneDuplicateSnapshots(
     .orderBy(desc(backupSnapshots.createdAt));
 
   const seen = new Set<string>();
-  let duplicatesRemoved = 0;
+  const duplicates: SnapshotRow[] = [];
   let hashesFilled = 0;
-  let bytesReclaimed = 0;
 
   for (const snap of rows) {
     const hash = snap.contentHash ?? computeContentHash(snap.branchRefs);
@@ -58,32 +73,45 @@ export async function pruneDuplicateSnapshots(
       continue;
     }
 
-    if (dryRun) {
-      bytesReclaimed += snap.sizeBytes ?? 0;
-      duplicatesRemoved += 1;
-      continue;
-    }
-
-    if (snap.bundleObjectKey) {
-      try {
-        await storage.deleteObject(snap.bundleObjectKey);
-      } catch (err) {
-        // Keep the row so the next maintenance pass retries instead of
-        // orphaning a paid object with no reference pointing at it.
-        console.error(
-          `[maintenance] could not delete ${snap.bundleObjectKey}; keeping snapshot ${snap.id}`,
-          err
-        );
-        continue;
-      }
-    }
-
-    await db.delete(backupSnapshots).where(eq(backupSnapshots.id, snap.id));
-    bytesReclaimed += snap.sizeBytes ?? 0;
-    duplicatesRemoved += 1;
+    duplicates.push(snap);
   }
 
-  return { duplicatesRemoved, hashesFilled, bytesReclaimed };
+  if (dryRun) {
+    return {
+      duplicatesRemoved: duplicates.length,
+      hashesFilled,
+      bytesReclaimed: duplicates.reduce((sum, snap) => sum + (snap.sizeBytes ?? 0), 0),
+    };
+  }
+
+  const keys = duplicates
+    .map((snap) => snap.bundleObjectKey)
+    .filter((key): key is string => Boolean(key));
+
+  let failedKeys = new Set<string>();
+  if (keys.length > 0) {
+    try {
+      failedKeys = new Set(await storage.deleteObjects(keys));
+    } catch (err) {
+      console.error('[maintenance] batch object delete failed; keeping every duplicate row', err);
+      return { duplicatesRemoved: 0, hashesFilled, bytesReclaimed: 0 };
+    }
+    for (const key of failedKeys) {
+      console.error(`[maintenance] could not delete ${key}; keeping its snapshot row`);
+    }
+  }
+
+  const removable = duplicates.filter(
+    (snap) => !snap.bundleObjectKey || !failedKeys.has(snap.bundleObjectKey)
+  );
+  const bytesReclaimed = removable.reduce((sum, snap) => sum + (snap.sizeBytes ?? 0), 0);
+
+  for (let i = 0; i < removable.length; i += DELETE_BATCH_SIZE) {
+    const ids = removable.slice(i, i + DELETE_BATCH_SIZE).map((snap) => snap.id);
+    await db.delete(backupSnapshots).where(inArray(backupSnapshots.id, ids));
+  }
+
+  return { duplicatesRemoved: removable.length, hashesFilled, bytesReclaimed };
 }
 
 /** Failed attempts never uploaded a bundle; after a week they are audit noise. */

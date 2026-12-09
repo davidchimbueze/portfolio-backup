@@ -1,4 +1,41 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { NextConfig } from 'next';
+
+/**
+ * Loads the repo-root `.env` when the web app is run from `apps/web`.
+ *
+ * Next.js only reads `.env` files inside the app directory, and this repo keeps
+ * one file at the root (shared with the API). Variables already present in the
+ * real environment always win, so CI and production are unaffected.
+ */
+function loadRootEnv(): void {
+  let dir = process.cwd();
+  for (;;) {
+    const candidate = path.join(dir, '.env');
+    if (fs.existsSync(candidate)) {
+      for (const rawLine of fs.readFileSync(candidate, 'utf8').split(/\r?\n/)) {
+        const match = rawLine.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+        if (!match) continue;
+        const key = match[1]!;
+        let value = (match[2] ?? '').trim();
+        if (
+          (value.startsWith('"') && value.endsWith('"')) ||
+          (value.startsWith("'") && value.endsWith("'"))
+        ) {
+          value = value.slice(1, -1);
+        }
+        if (process.env[key] === undefined) process.env[key] = value;
+      }
+      return;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return;
+    dir = parent;
+  }
+}
+
+loadRootEnv();
 
 function mediaOrigin(): string | undefined {
   if (process.env.PUBLIC_MEDIA_BASE_URL) return process.env.PUBLIC_MEDIA_BASE_URL;

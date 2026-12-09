@@ -10,3 +10,8 @@ test-results/
 .env.*.local
 *.tsbuildinfo
 .neon
+
+# TLA+ model checker: jar, state dumps and counterexample traces
+spec/.tools/
+spec/states/
+spec/*_TTrace_*

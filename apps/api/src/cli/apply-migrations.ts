@@ -12,32 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-function findEnvFile(start: string): string | null {
-  let dir = start;
-  for (;;) {
-    const candidate = path.join(dir, '.env');
-    if (fs.existsSync(candidate)) return candidate;
-    const parent = path.dirname(dir);
-    if (parent === dir) return null;
-    dir = parent;
-  }
-}
-
-function loadEnvFile(): void {
-  const envFile = findEnvFile(process.cwd());
-  if (!envFile) return;
-  for (const rawLine of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
-    const match = rawLine.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
-    if (!match) continue;
-    const key = match[1]!;
-    let value = (match[2] ?? '').trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    if (process.env[key] === undefined) process.env[key] = value;
-  }
-}
+import { loadEnvFile } from '../lib/load-env.js';
 
 loadEnvFile();
 

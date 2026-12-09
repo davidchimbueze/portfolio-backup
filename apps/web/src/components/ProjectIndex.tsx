@@ -6,19 +6,31 @@ import type { PublicProjectDTO } from '@portfolio/shared';
 
 export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [query, setQuery] = useState('');
 
   const categories = useMemo(
     () => ['All', ...Array.from(new Set(projects.map((p) => p.category).filter(Boolean)))],
     [projects]
   );
 
-  const filtered = useMemo(
-    () =>
-      selectedCategory === 'All'
-        ? projects
-        : projects.filter((p) => p.category === selectedCategory),
-    [projects, selectedCategory]
-  );
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return projects.filter((project) => {
+      if (selectedCategory !== 'All' && project.category !== selectedCategory) return false;
+      if (needle === '') return true;
+      const haystack = [
+        project.title,
+        project.tagline,
+        project.summary,
+        project.category,
+        project.role,
+        ...project.techStack,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [projects, selectedCategory, query]);
 
   if (projects.length === 0) {
     return (
@@ -30,30 +42,67 @@ export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
-        {categories.map((cat) => {
-          const active = selectedCategory === cat;
-          return (
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
+          {categories.map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedCategory(cat)}
+                className={`min-h-[30px] rounded-full border px-3 py-1 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors ${
+                  active
+                    ? 'border-ink bg-ink text-paper'
+                    : 'border-rule bg-transparent text-secondary hover:border-ink hover:text-ink'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="flex w-full items-center gap-3 border border-rule bg-surface px-3 py-2 lg:w-[300px]">
+          <span className="sr-only">Search projects</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            className="h-3.5 w-3.5 shrink-0 fill-none stroke-muted"
+            strokeWidth="1.4"
+          >
+            <circle cx="7" cy="7" r="4.6" />
+            <path d="M10.4 10.4 14 14" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search title, stack, role…"
+            className="w-full bg-transparent font-mono text-[10px] uppercase tracking-[0.1em] text-ink placeholder:text-muted focus:outline-none"
+          />
+          {query !== '' && (
             <button
-              key={cat}
               type="button"
-              aria-pressed={active}
-              onClick={() => setSelectedCategory(cat)}
-              className={`min-h-[30px] rounded-full border px-3 py-1 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors ${
-                active
-                  ? 'border-ink bg-ink text-paper'
-                  : 'border-rule bg-transparent text-secondary hover:border-ink hover:text-ink'
-              }`}
+              onClick={() => setQuery('')}
+              className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted transition-colors hover:text-ink"
             >
-              {cat}
+              Clear
             </button>
-          );
-        })}
+          )}
+        </label>
       </div>
 
-      <div className="mt-8 overflow-x-auto">
+      <p aria-live="polite" className="mt-4 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+        {filtered.length} of {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+      </p>
+
+      <div className="mt-6 overflow-x-auto">
         <table className="w-full min-w-[560px] border-collapse text-left">
-          <caption className="sr-only">Project index, filterable by category</caption>
+          <caption className="sr-only">
+            Project index, filterable by category and searchable by title, stack and role
+          </caption>
           <thead>
             <tr className="border-y border-rule">
               <th scope="col" className="py-3 pr-4 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-muted">
@@ -106,7 +155,7 @@ export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
 
       {filtered.length === 0 && (
         <p className="py-8 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-          No projects in this category.
+          No projects match this filter.
         </p>
       )}
     </div>

@@ -25,6 +25,11 @@ export const metadata: Metadata = {
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   manifest: '/site.webmanifest',
+  alternates: {
+    types: {
+      'application/rss+xml': '/writing/rss.xml',
+    },
+  },
   openGraph: {
     title: 'Portfolio Owner — AI & Software Engineer',
     description:

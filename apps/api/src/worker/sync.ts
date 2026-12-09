@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { SyncTriggerSource } from '@portfolio/shared';
 import type { Database } from '../db/index.js';
 import { backupSnapshots, ownerAuth, projects, snapshotRefs } from '../db/schema.js';
@@ -295,7 +295,15 @@ export class SyncWorker {
         throw err;
       }
 
-      await this.pruneRetention(projectId, project.retentionLimit);
+      try {
+        await this.pruneRetention(projectId, project.retentionLimit);
+      } catch (retentionError) {
+        // The snapshot is already stored; a retention failure must not mark it failed.
+        console.error(
+          `[sync] ${project.githubFullName}: retention failed`,
+          retentionError
+        );
+      }
     } catch (err) {
       const rawMessage = err instanceof Error ? err.message : String(err);
       const safeMessage = redactToken(rawMessage, installationToken);
@@ -337,13 +345,25 @@ export class SyncWorker {
       }
     }
 
-    const candidates = completed.slice(retentionLimit);
-    for (const old of candidates) {
-      if (protectedIds.has(old.id)) continue;
-      if (old.bundleObjectKey) {
-        await this.storage.deleteObject(old.bundleObjectKey);
+    const candidates = completed
+      .slice(retentionLimit)
+      .filter((snap) => !protectedIds.has(snap.id));
+
+    if (candidates.length > 0) {
+      const keys = candidates
+        .map((snap) => snap.bundleObjectKey)
+        .filter((key): key is string => Boolean(key));
+      const failed = keys.length > 0 ? new Set(await this.storage.deleteObjects(keys)) : new Set<string>();
+      for (const key of failed) {
+        console.error(`[retention] could not delete ${key}; keeping its snapshot row`);
       }
-      await this.db.delete(backupSnapshots).where(eq(backupSnapshots.id, old.id));
+      const removable = candidates.filter(
+        (snap) => !snap.bundleObjectKey || !failed.has(snap.bundleObjectKey)
+      );
+      for (let i = 0; i < removable.length; i += 500) {
+        const ids = removable.slice(i, i + 500).map((snap) => snap.id);
+        await this.db.delete(backupSnapshots).where(inArray(backupSnapshots.id, ids));
+      }
     }
 
     await pruneStaleFailures(this.db, projectId);

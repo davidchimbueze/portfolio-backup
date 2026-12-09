@@ -9,6 +9,7 @@ import {
   createProjectMetricSchema,
   createProjectSchema,
   createProjectSectionSchema,
+  MAX_MEDIA_SIZE_BYTES,
   MAX_SITE_IMAGE_SIZE_BYTES,
   MAX_SITE_RESUME_SIZE_BYTES,
   presignMediaSchema,
@@ -56,6 +57,7 @@ import type { GitHubAppClient } from '../lib/github.js';
 import { formatRepoTitle, runSmartImport } from '../lib/importer.js';
 import { buildPublicProjectFromRows, publishAndRevalidate } from '../lib/manifest.js';
 import { triggerFrontendRevalidate } from '../lib/revalidate.js';
+import { normalizeStoredImage } from '../lib/media-store.js';
 import type { StorageClient } from '../lib/s3.js';
 import { requireOwnerSession } from '../middleware/auth.js';
 import type { SyncWorker } from '../worker/sync.js';
@@ -405,6 +407,14 @@ export async function registerAdminRoutes(
       });
     }
 
+    // Oversized images get one display-sized copy in place. Files the browser
+    // already compressed are below the skip threshold and never downloaded.
+    let storedBytes = head.contentLength ?? 0;
+    if (kind !== 'resume') {
+      const normalized = await normalizeStoredImage(storage, objectKey, head.contentLength, limit);
+      if (normalized) storedBytes = normalized.bytes;
+    }
+
     const [settings] = await db.select().from(siteSettings).where(eq(siteSettings.id, 1));
     const previousKey = settings?.[siteMediaColumn(kind)] ?? '';
 
@@ -425,6 +435,7 @@ export async function registerAdminRoutes(
     return {
       kind,
       url: storage.getPublicUrl(objectKey),
+      sizeBytes: storedBytes,
       updatedAt: updated!.updatedAt.toISOString(),
     };
   });
@@ -937,6 +948,23 @@ export async function registerAdminRoutes(
       return reply.code(400).send({ error: 'Uploaded media object not found in storage' });
     }
 
+    // Normalize large raster images before the public copy is made, so the
+    // stored metadata matches the bytes the site will serve.
+    let storedMimeType: string = parsed.data.mimeType;
+    let storedSizeBytes: number = parsed.data.sizeBytes;
+    if (storedMimeType.startsWith('image/') && storedMimeType !== 'image/svg+xml') {
+      const normalized = await normalizeStoredImage(
+        storage,
+        parsed.data.objectKey,
+        head.contentLength,
+        MAX_MEDIA_SIZE_BYTES
+      );
+      if (normalized) {
+        storedMimeType = normalized.contentType;
+        storedSizeBytes = normalized.bytes;
+      }
+    }
+
     if (parsed.data.isPublicCover) {
       await db.update(mediaAssets).set({ isPublicCover: false }).where(eq(mediaAssets.projectId, id));
     }
@@ -954,8 +982,8 @@ export async function registerAdminRoutes(
         id: parsed.data.assetId,
         projectId: id,
         filename: parsed.data.filename,
-        mimeType: parsed.data.mimeType,
-        sizeBytes: parsed.data.sizeBytes,
+        mimeType: storedMimeType,
+        sizeBytes: storedSizeBytes,
         altText: parsed.data.altText,
         caption: parsed.data.caption,
         role: parsed.data.role,
