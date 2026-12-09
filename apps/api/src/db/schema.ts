@@ -95,7 +95,7 @@ export const projects = pgTable(
     /** 'github' for connected repositories, 'manual' for authored case studies. */
     source: text('source').notNull().default('github'),
     trackedBranches: text('tracked_branches').array().notNull().default(sql`'{}'::text[]`),
-    retentionLimit: integer('retention_limit').notNull().default(10),
+    retentionLimit: integer('retention_limit').notNull().default(5),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

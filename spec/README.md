@@ -37,7 +37,7 @@ the exact leak that the real gate prevents.
 | `Publish` / `Unpublish` | `apps/api/src/routes/admin.ts` publish lifecycle |
 | `Sync` identity | `computeContentHash()` in `apps/api/src/lib/snapshot-hash.ts` |
 | `Prune` | `pruneRetention()` and `pruneDuplicateSnapshots()` |
-| `MaxSnapshots` | `projects.retention_limit` (default 10) |
+| `MaxSnapshots` | `projects.retention_limit` (default 5) |
 
 ## Scope
 

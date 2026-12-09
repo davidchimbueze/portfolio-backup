@@ -11,6 +11,7 @@
     "db:migrate": "tsx src/cli/apply-migrations.ts",
     "dedupe:snapshots": "tsx src/cli/dedupe-snapshots.ts",
     "media:normalize": "tsx src/cli/normalize-media.ts",
+    "restore:apply": "tsx src/cli/restore-apply.ts",
     "restore:drill": "tsx src/cli/restore-drill.ts",
     "test": "vitest run",
     "lint": "eslint src tests",

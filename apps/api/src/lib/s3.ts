@@ -192,10 +192,20 @@ export class StorageClient {
     return getSignedUrl(this.client, command, { expiresIn: 300 });
   }
 
-  public async createPresignedGetUrl(objectKey: string, expiresInSeconds = 300): Promise<string> {
+  public async createPresignedGetUrl(
+    objectKey: string,
+    expiresInSeconds = 300,
+    downloadFilename?: string
+  ): Promise<string> {
     const command = new GetObjectCommand({
       Bucket: this.bucketForKey(objectKey),
       Key: objectKey,
+      ...(downloadFilename
+        ? {
+            ResponseContentDisposition: `attachment; filename="${downloadFilename.replace(/"/g, '')}"`,
+            ResponseContentType: 'application/octet-stream',
+          }
+        : {}),
     });
     return getSignedUrl(this.client, command, { expiresIn: expiresInSeconds });
   }

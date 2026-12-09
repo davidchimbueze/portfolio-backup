@@ -10,6 +10,7 @@ import { sendBackupFailureAlert } from '../lib/alerts.js';
 import type { GitHubAppClient } from '../lib/github.js';
 import type { StorageClient } from '../lib/s3.js';
 import { computeContentHash, trackedBranchRefs } from '../lib/snapshot-hash.js';
+import { bundleFilename } from '../lib/snapshot-filename.js';
 import { pruneDuplicateSnapshots, pruneStaleFailures } from '../lib/snapshot-maintenance.js';
 
 const execFileAsync = promisify(execFile);
@@ -225,6 +226,28 @@ export class SyncWorker {
         throw new Error(`None of the tracked branches exist on remote: ${project.trackedBranches.join(', ')}`);
       }
 
+      // Tags are best-effort: a tag fetch failure must not discard a good
+      // branch snapshot. Tags make releases restorable from the bundle.
+      const tagRefs: string[] = [];
+      try {
+        await execFileAsync(
+          'git',
+          ['-C', repoDir, 'fetch', cloneUrl, '+refs/tags/*:refs/tags/*'],
+          { timeout: GIT_TIMEOUT_MS }
+        );
+        const { stdout: tagOutput } = await execFileAsync(
+          'git',
+          ['-C', repoDir, 'for-each-ref', '--format=%(refname)', 'refs/tags'],
+          { timeout: 30_000 }
+        );
+        for (const ref of tagOutput.split(/\r?\n/)) {
+          const trimmed = ref.trim();
+          if (trimmed.startsWith('refs/tags/')) tagRefs.push(trimmed);
+        }
+      } catch (err) {
+        console.error(`[sync] ${project.githubFullName}: could not fetch tags`, err);
+      }
+
       // Re-check after fetching: a race or a branch that disappeared between
       // the pre-flight and the fetch must not produce a duplicate bundle.
       const contentHash = computeContentHash(branchRefs);
@@ -237,9 +260,11 @@ export class SyncWorker {
       }
 
       const bundlePath = path.join(workDir, 'repo.bundle');
-      await execFileAsync('git', ['-C', repoDir, 'bundle', 'create', bundlePath, ...validRefs], {
-        timeout: GIT_TIMEOUT_MS,
-      });
+      await execFileAsync(
+        'git',
+        ['-C', repoDir, 'bundle', 'create', bundlePath, ...validRefs, ...tagRefs],
+        { timeout: GIT_TIMEOUT_MS }
+      );
 
       // Integrity verification before uploading
       await execFileAsync('git', ['-C', repoDir, 'bundle', 'verify', bundlePath], {
@@ -247,7 +272,10 @@ export class SyncWorker {
       });
 
       const stat = await fs.stat(bundlePath);
-      const objectKey = `private-backups/${projectId}/${snapshotId}/repo.bundle`;
+      const objectKey = `private-backups/${projectId}/${snapshotId}/${bundleFilename(
+        project.githubFullName,
+        new Date()
+      )}`;
       await this.storage.uploadFile(objectKey, bundlePath, 'application/octet-stream');
 
       // Record per-branch snapshot_refs

@@ -58,6 +58,7 @@ import { formatRepoTitle, runSmartImport } from '../lib/importer.js';
 import { buildPublicProjectFromRows, publishAndRevalidate } from '../lib/manifest.js';
 import { triggerFrontendRevalidate } from '../lib/revalidate.js';
 import { normalizeStoredImage } from '../lib/media-store.js';
+import { bundleFilename } from '../lib/snapshot-filename.js';
 import type { StorageClient } from '../lib/s3.js';
 import { requireOwnerSession } from '../middleware/auth.js';
 import type { SyncWorker } from '../worker/sync.js';
@@ -522,7 +523,7 @@ export async function registerAdminRoutes(
         slug: parsed.data.slug,
         trackedBranches: parsed.data.trackedBranches,
         visibility: 'private',
-        retentionLimit: 10,
+        retentionLimit: 5,
       })
       .returning();
 
@@ -565,7 +566,7 @@ export async function registerAdminRoutes(
           trackedBranches: [item.defaultBranch || 'main'],
           visibility: 'private',
           featured: item.mode === 'showcase',
-          retentionLimit: 10,
+          retentionLimit: 5,
         })
         .onConflictDoNothing()
         .returning();
@@ -1304,8 +1305,20 @@ export async function registerAdminRoutes(
     if (!snapshot?.bundleObjectKey) {
       return reply.code(404).send({ error: 'Snapshot bundle not found' });
     }
-    const downloadUrl = await storage.createPresignedGetUrl(snapshot.bundleObjectKey, 300);
-    return { downloadUrl, expiresInSeconds: 300 };
+    const [project] = await db
+      .select({ githubFullName: projects.githubFullName, slug: projects.slug })
+      .from(projects)
+      .where(eq(projects.id, snapshot.projectId));
+    const filename = bundleFilename(
+      project?.githubFullName ?? project?.slug ?? 'repository',
+      snapshot.createdAt
+    );
+    const downloadUrl = await storage.createPresignedGetUrl(
+      snapshot.bundleObjectKey,
+      300,
+      filename
+    );
+    return { downloadUrl, filename, expiresInSeconds: 300 };
   });
 
   /** Deletes one snapshot and its bundle. Pending snapshots are owned by the worker. */

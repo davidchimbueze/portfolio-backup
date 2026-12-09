@@ -13,6 +13,7 @@ import type {
   SectionKind,
 } from '@portfolio/shared';
 import { BranchSelector } from '@/components/BranchSelector';
+import { SnapshotRestoreDialog, type SnapshotDownloadInfo } from '@/components/SnapshotRestoreDialog';
 import { VisibilityToggle } from '@/components/VisibilityToggle';
 import { apiProxyFetch } from '@/lib/api';
 
@@ -40,7 +41,7 @@ export default function AdminProjectEditorPage() {
   const [techStackText, setTechStackText] = useState('');
   const [visibility, setVisibility] = useState<ProjectVisibility>('private');
   const [trackedBranches, setTrackedBranches] = useState<string[]>(['main']);
-  const [retentionLimit, setRetentionLimit] = useState(10);
+  const [retentionLimit, setRetentionLimit] = useState(5);
   const [sections, setSections] = useState<ProjectSectionDTO[]>([]);
   const [metrics, setMetrics] = useState<ProjectMetricDTO[]>([]);
 
@@ -50,6 +51,7 @@ export default function AdminProjectEditorPage() {
   const [isPublicCover, setIsPublicCover] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [downloadInfo, setDownloadInfo] = useState<SnapshotDownloadInfo | null>(null);
 
   const loadDetail = useCallback(async () => {
     try {
@@ -460,6 +462,27 @@ export default function AdminProjectEditorPage() {
           <BranchSelector availableBranches={availableBranches} selectedBranches={trackedBranches} onChange={setTrackedBranches} />
         </div>
 
+        <div className="border-t border-[#232834] pt-4">
+          <label htmlFor="retention-limit" className="mb-2 block font-mono text-xs text-gray-300">
+            Snapshots kept
+          </label>
+          <select
+            id="retention-limit"
+            value={retentionLimit}
+            onChange={(e) => setRetentionLimit(Number(e.target.value))}
+            className="min-h-[38px] rounded border border-[#232834] bg-[#11141a] px-2.5 py-1.5 font-mono text-xs text-gray-100"
+          >
+            {[3, 5, 10, 25].map((value) => (
+              <option key={value} value={value}>
+                {value} snapshots
+              </option>
+            ))}
+          </select>
+          <p className="mt-2 font-mono text-[10px] text-gray-500">
+            Newest {retentionLimit} distinct states are kept. The oldest is removed when the next snapshot arrives.
+          </p>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
           <button type="submit" className="min-h-[42px] rounded bg-emerald-500 px-4 py-2 font-mono text-xs font-semibold text-black hover:bg-emerald-400">
             Save Draft
@@ -524,8 +547,14 @@ export default function AdminProjectEditorPage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const { downloadUrl } = await apiProxyFetch<{ downloadUrl: string }>(`admin/snapshots/${s.id}/download`);
-                      window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+                      try {
+                        const info = await apiProxyFetch<SnapshotDownloadInfo>(
+                          `admin/snapshots/${s.id}/download`
+                        );
+                        setDownloadInfo(info);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Download failed');
+                      }
                     }}
                     className="rounded border border-[#232834] bg-[#171b23] px-3 py-1 text-gray-200 hover:border-emerald-500/50"
                   >
@@ -538,13 +567,19 @@ export default function AdminProjectEditorPage() {
               </div>
               {s.status === 'completed' && (
                 <div className="rounded bg-[#090b0e] px-2.5 py-1.5 text-[11px] text-gray-400">
-                  Restore: <code>git clone repo.bundle {detail.project.slug}</code>
+                  Restore opens a short guide with the verified download link and three Git commands.
                 </div>
               )}
             </li>
           ))}
         </ul>
       </section>
+
+      <SnapshotRestoreDialog
+        info={downloadInfo}
+        repoName={detail.project.githubFullName}
+        onClose={() => setDownloadInfo(null)}
+      />
     </main>
   );
 }

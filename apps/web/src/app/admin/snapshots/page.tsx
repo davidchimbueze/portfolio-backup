@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AdminSnapshotRowDTO } from '@portfolio/shared';
+import { SnapshotRestoreDialog, type SnapshotDownloadInfo } from '@/components/SnapshotRestoreDialog';
 import { apiProxyFetch } from '@/lib/api';
 
 type Row = AdminSnapshotRowDTO;
@@ -11,6 +12,8 @@ export default function SnapshotsPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [downloadInfo, setDownloadInfo] = useState<SnapshotDownloadInfo | null>(null);
+  const [downloadRepo, setDownloadRepo] = useState('repository');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,10 +39,11 @@ export default function SnapshotsPage() {
     return { stored, failed, refs };
   }, [rows]);
 
-  const download = async (id: string) => {
+  const download = async (row: Row) => {
     try {
-      const { downloadUrl } = await apiProxyFetch<{ downloadUrl: string }>(`admin/snapshots/${id}/download`);
-      window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+      const info = await apiProxyFetch<SnapshotDownloadInfo>(`admin/snapshots/${row.id}/download`);
+      setDownloadRepo(row.projectTitle);
+      setDownloadInfo(info);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Download failed');
     }
@@ -149,7 +153,7 @@ export default function SnapshotsPage() {
                         {row.status === 'completed' && row.bundleObjectKey ? (
                           <button
                             type="button"
-                            onClick={() => void download(row.id)}
+                            onClick={() => void download(row)}
                             className="border border-console-line px-2 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-console-muted transition-colors hover:border-emerald/50 hover:text-emerald"
                           >
                             Download
@@ -170,6 +174,12 @@ export default function SnapshotsPage() {
       <p className="mt-3 font-mono text-[8px] uppercase tracking-[0.12em] text-console-dim">
         Retention is per repository. Pruning runs after each successful snapshot.
       </p>
+
+      <SnapshotRestoreDialog
+        info={downloadInfo}
+        repoName={downloadRepo}
+        onClose={() => setDownloadInfo(null)}
+      />
     </main>
   );
 }
