@@ -118,7 +118,9 @@ export default async function ProjectDetailPage({
                 </div>
                 <div>
                   <dt className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">Status</dt>
-                  <dd className="mt-1.5 text-sm text-ink">{project.status.replace('_', ' ')}</dd>
+                  <dd className="mt-1.5 text-sm text-ink">
+                    {project.status === 'paused' ? 'shipped · paused' : project.status.replace('_', ' ')}
+                  </dd>
                 </div>
                 <div>
                   <dt className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">Source</dt>

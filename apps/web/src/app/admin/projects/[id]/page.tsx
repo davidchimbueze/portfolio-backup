@@ -323,6 +323,7 @@ export default function AdminProjectEditorPage() {
             <select id="status" value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100">
               <option value="shipped">shipped</option>
               <option value="in_progress">in_progress</option>
+              <option value="paused">paused (shipped, inactive)</option>
               <option value="archived">archived</option>
             </select>
           </div>
