@@ -228,14 +228,23 @@ export default async function HomePage() {
                   </div>
 
                   <Link href={`/projects/${featured.slug}`} className="group block">
-                    <div className="aspect-[600/420] overflow-hidden border border-rule">
-                      <ProjectPlate
-                        project={featured}
-                        className="transition-transform duration-500 group-hover:scale-[1.015]"
-                      />
+                    <div className="aspect-[600/420] overflow-hidden border border-rule bg-surface">
+                      {featured.coverMedia ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={featured.coverMedia.url}
+                          alt={featured.coverMedia.altText || `${featured.title} cover`}
+                          className="h-full w-full object-contain p-3 transition-transform duration-500 group-hover:scale-[1.015]"
+                        />
+                      ) : (
+                        <ProjectPlate
+                          project={featured}
+                          className="transition-transform duration-500 group-hover:scale-[1.015]"
+                        />
+                      )}
                     </div>
                     <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
-                      Schematic — not live data
+                      {featured.coverMedia?.caption || (featured.coverMedia ? featured.title : 'Schematic — not live data')}
                     </p>
                   </Link>
                 </article>
@@ -459,8 +468,17 @@ function ProjectCard({ project, index }: { project: PublicProjectDTO; index: num
   return (
     <article className="flex flex-col">
       <Link href={`/projects/${project.slug}`} className="group block">
-        <div className="aspect-[3/2] overflow-hidden border border-rule">
-          <ProjectPlate project={project} className="transition-transform duration-500 group-hover:scale-[1.02]" />
+        <div className="aspect-[3/2] overflow-hidden border border-rule bg-surface">
+          {project.coverMedia ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={project.coverMedia.url}
+              alt={project.coverMedia.altText || `${project.title} cover`}
+              className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.02]"
+            />
+          ) : (
+            <ProjectPlate project={project} className="transition-transform duration-500 group-hover:scale-[1.02]" />
+          )}
         </div>
       </Link>
       <p className="mt-4 font-mono text-[8.5px] uppercase tracking-[0.16em] text-accent">
