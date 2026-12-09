@@ -56,6 +56,7 @@ export default async function ProjectDetailPage({
   if (idx === -1) notFound();
 
   const project = manifest.projects[idx]!;
+  const galleryMedia = project.media.filter((asset) => asset.id !== project.coverMedia?.id);
   const nextProject = manifest.projects[(idx + 1) % manifest.projects.length] ?? null;
   const totalLangBytes = project.repoFacts
     ? Object.values(project.repoFacts.languages).reduce((a, b) => a + b, 0)
@@ -331,7 +332,7 @@ export default async function ProjectDetailPage({
             )}
 
             {/* Media */}
-            {project.media.length > 0 && (
+            {galleryMedia.length > 0 && (
               <section
                 aria-label="Project media"
                 className="grid gap-6 border-b border-rule py-12 md:grid-cols-[220px_minmax(0,1fr)] md:gap-16"
@@ -340,7 +341,7 @@ export default async function ProjectDetailPage({
                   <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-accent">Figures</p>
                 </div>
                 <div className="min-w-0 space-y-10">
-                  {project.media.map((asset) => (
+                  {galleryMedia.map((asset) => (
                     <figure key={asset.id} className="min-w-0">
                       {asset.mimeType.startsWith('image/') ? (
                         <a
