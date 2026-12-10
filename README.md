@@ -73,9 +73,13 @@ purged after a successful upload.
    ```bash
    npm run restore:keygen --workspace=apps/api
    ```
-2. Configure a Google Drive remote with rclone on a trusted machine:
+2. Configure a Google Drive remote with rclone on a trusted machine. The full
+   walkthrough, including the token extraction and the server variables, is in
+   [`docs/google-drive-setup.md`](docs/google-drive-setup.md). Short version:
    ```bash
-   rclone config    # new remote -> drive -> name it gdrive
+   rclone config    # new remote -> drive -> name it gdrive, scope drive.file
+   rclone mkdir gdrive:PortfolioBackups
+   rclone config show gdrive   # copy the token JSON
    ```
 3. Give the server the remote **through environment variables**, so no config
    file is needed on an ephemeral container:
