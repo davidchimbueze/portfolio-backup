@@ -46,13 +46,14 @@ root `.env` (the plain `dev` script expects variables to come from your shell).
 Set `DISABLE_BACKGROUND_JOBS=true` in that `.env` when you want a read-only API
 instance that does not run startup snapshot recovery or the background poller.
 
-## Monthly Encrypted Offsite Export (Google Drive)
+## Monthly Encrypted Offsite Export (Backblaze B2)
 
 Neon hosts the database only; it cannot run jobs. The export therefore runs
 inside the API container (Fly.io, Render, Koyeb or a VPS) on a cron schedule,
 reads snapshots from object storage, encrypts them in that container's temporary
-space, and uploads directly to Google Drive with `rclone`. No laptop and no
-persistent disk are involved.
+space, and uploads them to a private Backblaze B2 bucket over the S3-compatible
+API. No external sync tool, no OAuth token, no laptop and no persistent disk are
+involved.
 
 Layout of each monthly folder (`2026-12/`):
 
@@ -63,7 +64,7 @@ Layout of each monthly folder (`2026-12/`):
 | `SHA256SUMS` | Checksums of the encrypted files |
 | `RESTORE.txt` | Restore steps, with no repository names in plain text |
 
-Bundle file names are intentionally neutral so a Drive listing does not reveal
+Bundle file names are intentionally neutral so a bucket listing does not reveal
 private repository names. The last six monthly folders are kept; older ones are
 purged after a successful upload.
 
@@ -73,39 +74,31 @@ purged after a successful upload.
    ```bash
    npm run restore:keygen --workspace=apps/api
    ```
-2. Configure a Google Drive remote with rclone on a trusted machine. The full
-   walkthrough, including the token extraction and the server variables, is in
-   [`docs/google-drive-setup.md`](docs/google-drive-setup.md). Short version:
-   ```bash
-   rclone config    # new remote -> drive -> name it gdrive, scope drive.file
-   rclone mkdir gdrive:PortfolioBackups
-   rclone config show gdrive   # copy the token JSON
-   ```
-3. Give the server the remote **through environment variables**, so no config
-   file is needed on an ephemeral container:
-   ```
-   RCLONE_CONFIG_GDRIVE_TYPE=drive
-   RCLONE_CONFIG_GDRIVE_SCOPE=drive.file
-   RCLONE_CONFIG_GDRIVE_TOKEN=<the JSON token printed by rclone config>
-   ```
-4. Set the export variables:
+2. Create a private Backblaze B2 bucket and an application key limited to that
+   bucket. The full walkthrough is in
+   [`docs/backblaze-b2-setup.md`](docs/backblaze-b2-setup.md).
+3. Set the export variables on the API host:
    ```
    AGE_RECIPIENT=age1...
-   RCLONE_REMOTE=gdrive:PortfolioBackups
+   B2_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+   B2_REGION=us-west-004
+   B2_BUCKET=portfolio-offsite
+   B2_KEY_ID=<application key id>
+   B2_APP_KEY=<application key>
    EXPORT_ENABLED=true
    EXPORT_CRON=0 3 1 * *        # 03:00 on the 1st; folder = previous month
    EXPORT_KEEP_MONTHS=6
    EXPORT_LATEST=1              # newest snapshot per repository
    # EXPORT_TIMEZONE=Europe/Berlin
    ```
-5. Rebuild the API image so `rclone` is installed (already in the Dockerfile).
+4. Run it once by hand to prove the credentials work:
+   ```bash
+   npm run restore:export --workspace=apps/api
+   ```
+   The command prints the uploaded keys and the pruned folders.
 
-Run it once by hand to prove the credentials work:
-
-```bash
-npm run restore:export --workspace=apps/api -- \
-  --rclone-remote gdrive:PortfolioBackups
-```
+No image rebuild is needed for an extra binary; the B2 client uses the AWS SDK
+that the API already ships with.
 
 ### Restore from an encrypted export
 

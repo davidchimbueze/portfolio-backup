@@ -3,9 +3,8 @@ import {
   exportFolderName,
   foldersToPrune,
   opaqueBundleName,
-  parseRemoteFolders,
   pickLatestPerRepo,
-} from '../src/lib/drive-export.js';
+} from '../src/lib/offsite-export.js';
 
 const row = (projectId: string, day: number) => ({
   projectId,
@@ -31,18 +30,13 @@ describe('monthly export selection', () => {
     expect(exportFolderName(new Date('2027-01-01T00:00:00Z'))).toBe('2027-01');
   });
 
-  it('uses neutral bundle names so Drive listings hide repository names', () => {
+  it('uses neutral bundle names so bucket listings hide repository names', () => {
     expect(opaqueBundleName(0)).toBe('01.bundle.age');
     expect(opaqueBundleName(9)).toBe('10.bundle.age');
   });
 });
 
-describe('remote folder retention', () => {
-  it('parses rclone directory listings and ignores other names', () => {
-    const output = '2026-12/\n2026-11/\n2026-10/\nnotes/\n\n';
-    expect(parseRemoteFolders(output)).toEqual(['2026-12', '2026-11', '2026-10']);
-  });
-
+describe('bucket folder retention', () => {
   it('prunes all but the newest six months and never the current folder', () => {
     const folders = [
       '2026-12',
@@ -58,8 +52,10 @@ describe('remote folder retention', () => {
   });
 
   it('keeps the current folder even when it is older than the window', () => {
-    expect(
-      foldersToPrune(['2026-12', '2026-11', '2026-10'], 1, '2026-10')
-    ).toEqual(['2026-11']);
+    expect(foldersToPrune(['2026-12', '2026-11', '2026-10'], 1, '2026-10')).toEqual(['2026-11']);
+  });
+
+  it('ignores names that are not month folders', () => {
+    expect(foldersToPrune(['2026-12', 'notes', '2026-13', '2026-1'], 6, '2026-12')).toEqual([]);
   });
 });

@@ -1,17 +1,12 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { and, desc, eq, or } from 'drizzle-orm';
 import type { Database } from '../db/index.js';
 import { backupSnapshots, projects } from '../db/schema.js';
 import { encryptContents, encryptFileToFile, sha256File } from './export-crypto.js';
 import { listBundleTags, verifySnapshotBundle } from './restore.js';
 import type { StorageClient } from './s3.js';
-
-const execFileAsync = promisify(execFile);
-const RCLONE_TIMEOUT_MS = 60 * 60 * 1000;
 
 export interface ExportRow {
   projectId: string;
@@ -39,23 +34,15 @@ export function exportFolderName(date: Date): string {
   return date.toISOString().slice(0, 7);
 }
 
-const MONTH_FOLDER = /^\d{4}-(0[1-9]|1[0-2])$/;
-
 /**
- * Neutral file names keep private repository names out of the Drive listing.
+ * Neutral file names keep private repository names out of the bucket listing.
  * The mapping from `01` to a repository lives inside the encrypted catalog.
  */
 export function opaqueBundleName(index: number): string {
   return `${String(index + 1).padStart(2, '0')}.bundle.age`;
 }
 
-/** Turns `rclone lsf --dirs-only` output into plain folder names. */
-export function parseRemoteFolders(output: string): string[] {
-  return output
-    .split(/\r?\n/)
-    .map((line) => line.trim().replace(/\/+$/, ''))
-    .filter((name) => MONTH_FOLDER.test(name));
-}
+const MONTH_FOLDER = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
  * Returns old month folders to purge. Never returns the current folder, never
@@ -120,8 +107,8 @@ export interface RunExportOptions {
 }
 
 /**
- * Downloads, verifies and encrypts the newest completed snapshots. The caller
- * decides where the finished folder goes (local copy or rclone upload).
+ * Downloads, verifies and encrypts the newest completed snapshots into a
+ * temporary folder. The caller uploads that folder to Backblaze B2.
  *
  * Layout:
  *   <YYYY-MM>/01.bundle.age    encrypted bundle
@@ -129,7 +116,7 @@ export interface RunExportOptions {
  *   <YYYY-MM>/SHA256SUMS       checksums of the ciphertexts
  *   <YYYY-MM>/RESTORE.txt      instructions, no repository names
  */
-export async function runDriveExport(
+export async function runOffsiteExport(
   db: Database,
   storage: StorageClient,
   ageRecipient: string,
@@ -141,7 +128,6 @@ export async function runDriveExport(
       projectId: backupSnapshots.projectId,
       branchRefs: backupSnapshots.branchRefs,
       bundleObjectKey: backupSnapshots.bundleObjectKey,
-      sizeBytes: backupSnapshots.sizeBytes,
       createdAt: backupSnapshots.createdAt,
       slug: projects.slug,
       fullName: projects.githubFullName,
@@ -256,7 +242,7 @@ export async function runDriveExport(
 /** Plaintext instructions. Repository names stay inside the encrypted catalog. */
 function restoreInstructions(): string {
   return `${[
-    'Encrypted portfolio backups (age). One bundle per repository.',
+    'Encrypted portfolio backups (age), stored on Backblaze B2.',
     '',
     'The private age identity is not stored on the server. Keep it offline.',
     '',
@@ -284,31 +270,4 @@ function restoreInstructions(): string {
     'Check integrity with: sha256sum -c SHA256SUMS',
     '',
   ].join('\n')}`;
-}
-
-/** Uploads a finished export folder and prunes old month folders. */
-export async function uploadExport(
-  remote: string,
-  localDir: string,
-  folderName: string,
-  keepMonths: number
-): Promise<{ uploaded: boolean; pruned: string[] }> {
-  const base = remote.replace(/\/+$/, '');
-  await execFileAsync('rclone', ['copy', localDir, `${base}/${folderName}`], {
-    timeout: RCLONE_TIMEOUT_MS,
-    maxBuffer: 10 * 1024 * 1024,
-  });
-
-  const { stdout } = await execFileAsync('rclone', ['lsf', '--dirs-only', base], {
-    timeout: 120_000,
-    maxBuffer: 10 * 1024 * 1024,
-  });
-  const prune = foldersToPrune(parseRemoteFolders(stdout), keepMonths, folderName);
-  for (const name of prune) {
-    await execFileAsync('rclone', ['purge', `${base}/${name}`], {
-      timeout: RCLONE_TIMEOUT_MS,
-      maxBuffer: 10 * 1024 * 1024,
-    });
-  }
-  return { uploaded: true, pruned: prune };
 }

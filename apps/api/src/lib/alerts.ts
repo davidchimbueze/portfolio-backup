@@ -32,6 +32,6 @@ export async function sendBackupFailureAlert(
 export async function sendExportFailureAlert(errorMessage: string): Promise<void> {
   await sendAlert(
     '[Offsite Export Failed] Portfolio backups',
-    `The monthly encrypted export to Google Drive did not complete.\n\n${errorMessage}\n\nThe database and object store still hold the normal snapshots. Retry from the API host with:\n  npm run restore:export --workspace=apps/api`
+    `The monthly encrypted export to Backblaze B2 did not complete.\n\n${errorMessage}\n\nThe database and object store still hold the normal snapshots. Retry from the API host with:\n  npm run restore:export --workspace=apps/api`
   );
 }

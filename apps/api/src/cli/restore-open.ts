@@ -14,7 +14,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { ExportCatalog } from '../lib/drive-export.js';
+import type { ExportCatalog } from '../lib/offsite-export.js';
 import { decryptContents, decryptFileToFile } from '../lib/export-crypto.js';
 import { cloneBundleToDirectory, verifyBundleFile } from '../lib/restore.js';
 
