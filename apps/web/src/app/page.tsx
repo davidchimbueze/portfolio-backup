@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ContactTrigger } from '@/components/ContactTrigger';
 import { ProjectIndex } from '@/components/ProjectIndex';
 import { ProjectPlate } from '@/components/ProjectPlate';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { fetchPublicManifest } from '@/lib/api';
-import type { PublicProjectDTO, SiteSettingsDTO } from '@portfolio/shared';
+import { DEFAULT_PROJECT_CATEGORY, type PublicProjectDTO, type SiteSettingsDTO } from '@portfolio/shared';
 
 export const revalidate = 300;
 
@@ -43,10 +44,6 @@ export default async function HomePage() {
     url: site.contactLinks[0]?.url,
     knowsAbout: site.skills.length > 0 ? site.skills : stack,
   };
-
-  const contactHref = site.emailPublic
-    ? `mailto:${site.emailPublic}`
-    : site.bookingUrl || '/#work';
 
   return (
     <>
@@ -104,11 +101,6 @@ export default async function HomePage() {
                 />
                 {availability}
               </p>
-              {(site.location || site.timezone) && (
-                <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                  {[site.location, site.timezone].filter(Boolean).join(' · ')}
-                </p>
-              )}
             </div>
 
             <figure className="relative aspect-[4/5] w-full max-w-[380px] overflow-hidden border border-rule bg-[linear-gradient(158deg,#f0e7d6_0%,#e6dbc8_46%,#d9cbb4_100%)]">
@@ -136,28 +128,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* 02 — Working across */}
-        <section aria-label="Working across" className="border-b border-rule">
-          <div className="mx-auto flex max-w-[1280px] flex-wrap items-baseline justify-between gap-4 px-5 py-5 sm:px-10 lg:px-20">
-            <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-muted">
-              Working across
-            </span>
-            <p className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[9px] uppercase tracking-[0.14em] text-secondary">
-              {stack.length > 0 ? (
-                stack.map((item, i) => (
-                  <span key={item} className="flex items-center gap-3">
-                    {item}
-                    {i < stack.length - 1 && <span className="text-rule">·</span>}
-                  </span>
-                ))
-              ) : (
-                <span className="text-muted">Stack not set</span>
-              )}
-            </p>
-          </div>
-        </section>
-
-        {/* 03 — Selected work */}
+        {/* 02 — Selected work */}
         <section id="work" aria-labelledby="work-heading" className="border-b border-rule">
           <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-10 lg:px-20 lg:py-20">
             <div className="flex flex-wrap items-baseline justify-between gap-4">
@@ -180,7 +151,7 @@ export default async function HomePage() {
                 <article className="mt-12 grid gap-8 border-t border-rule pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)] lg:gap-14">
                   <div className="flex flex-col">
                     <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-accent">
-                      01 / {featured.category || 'Engineering'}
+                      01 / {featured.category || DEFAULT_PROJECT_CATEGORY}
                     </p>
                     <h3 className="mt-3 font-display text-[clamp(2rem,3.6vw,2.9rem)] leading-[1.02] text-ink">
                       <Link href={`/projects/${featured.slug}`} className="transition-colors hover:text-accent">
@@ -228,13 +199,13 @@ export default async function HomePage() {
                   </div>
 
                   <Link href={`/projects/${featured.slug}`} className="group block">
-                    <div className="aspect-[600/420] overflow-hidden border border-rule bg-surface">
+                    <div className="aspect-[600/420] overflow-hidden border border-rule">
                       {featured.coverMedia ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
                           src={featured.coverMedia.url}
                           alt={featured.coverMedia.altText || `${featured.title} cover`}
-                          className="h-full w-full object-contain p-3 transition-transform duration-500 group-hover:scale-[1.015]"
+                          className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.015]"
                         />
                       ) : (
                         <ProjectPlate
@@ -271,7 +242,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* 04 — Index */}
+        {/* 03 — Index */}
         <section id="index" aria-labelledby="index-heading" className="border-b border-rule">
           <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-10 lg:px-20 lg:py-20">
             <div className="flex flex-wrap items-baseline justify-between gap-4">
@@ -291,43 +262,11 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* 05 — Stack */}
-        <section aria-labelledby="stack-heading" className="border-b border-rule">
-          <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-16 sm:px-10 lg:grid-cols-[280px_minmax(0,1fr)] lg:px-20 lg:py-20">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">04 — Technical stack</p>
-              <h2 id="stack-heading" className="mt-6 font-display text-3xl leading-tight text-ink">
-                Tools, not badges.
-              </h2>
-            </div>
-            <div>
-              {stack.length > 0 ? (
-                <ul aria-label="Technical stack" className="flex flex-wrap gap-2">
-                  {stack.map((item) => (
-                    <li
-                      key={item}
-                      className="border border-rule bg-surface px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-secondary"
-                    >
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="font-mono text-xs text-muted">Stack not set.</p>
-              )}
-              <p className="mt-6 max-w-[60ch] text-sm leading-relaxed text-secondary">
-                Derived from the stacks of the projects published here. Nothing on this page is a
-                proficiency score.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* 06 — Writing */}
+        {/* 04 — Writing */}
         <section aria-labelledby="writing-heading" className="border-b border-rule">
           <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-10 lg:px-20 lg:py-20">
             <div className="flex flex-wrap items-baseline justify-between gap-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">05 — Writing</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">04 — Writing</p>
               {posts.length > 0 && (
                 <Link href="/writing" className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink hover:text-accent">
                   All notes ({posts.length}) →
@@ -370,30 +309,11 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* 07 — Approach */}
-        <section id="approach" aria-labelledby="approach-heading" className="border-b border-rule">
-          <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-10 lg:px-20 lg:py-20">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">06 — Approach</p>
-            <h2 id="approach-heading" className="mt-6 font-display text-[clamp(2.4rem,4.4vw,3.4rem)] leading-none text-ink">
-              How work.
-            </h2>
-            <div className="mt-12 grid gap-10 border-t border-rule pt-8 md:grid-cols-3">
-              {PRINCIPLES.map((principle) => (
-                <div key={principle.label}>
-                  <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-accent">{principle.label}</p>
-                  <h3 className="mt-3 font-display text-2xl leading-tight text-ink">{principle.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-secondary">{principle.body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 08 — Contact */}
+        {/* 05 — Contact */}
         <section aria-labelledby="contact-heading">
           <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-16 sm:px-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-end lg:px-20 lg:py-24">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">07 — Contact</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">05 — Contact</p>
               <h2 id="contact-heading" className="mt-6 font-display text-[clamp(2.6rem,5vw,4rem)] leading-[0.98] text-ink">
                 Let&rsquo;s build something
                 <br />
@@ -401,41 +321,15 @@ export default async function HomePage() {
               </h2>
             </div>
             <div className="flex flex-col items-start gap-4 md:items-end">
-              <Link
-                href={contactHref}
+              <ContactTrigger
+                site={site}
                 className="inline-flex min-h-[46px] items-center rounded-[2px] bg-accent px-6 py-3 font-mono text-[11px] uppercase tracking-[0.12em] text-surface transition-colors hover:bg-accent-hover"
               >
                 Start a conversation <span aria-hidden="true" className="ml-2">→</span>
-              </Link>
+              </ContactTrigger>
               <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted md:text-right">
                 {availability}
               </p>
-              {site.contactLinks.length > 0 && (
-                <ul className="flex flex-wrap gap-x-5 gap-y-2 md:justify-end">
-                  {site.contactLinks.map((link) => (
-                    <li key={`${link.label}-${link.url}`}>
-                      <a
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono text-[10px] uppercase tracking-[0.14em] text-secondary underline-offset-4 transition-colors hover:text-accent hover:underline"
-                      >
-                        {link.label} <span aria-hidden="true">↗</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {site.resumeUrl && (
-                <Link
-                  href={site.resumeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-secondary underline-offset-4 transition-colors hover:text-accent hover:underline"
-                >
-                  Download résumé <span aria-hidden="true">↗</span>
-                </Link>
-              )}
             </div>
           </div>
         </section>
@@ -446,35 +340,17 @@ export default async function HomePage() {
   );
 }
 
-const PRINCIPLES = [
-  {
-    label: '01 — Evidence',
-    title: "Out-of-sample or it didn't happen.",
-    body: 'Every model earns its place on data it has never seen. If it only works in the notebook, it does not work.',
-  },
-  {
-    label: '02 — Autonomy',
-    title: 'Autonomy is earned.',
-    body: 'Agents get freedom in proportion to what we can verify. Everything else keeps a human in the loop.',
-  },
-  {
-    label: '03 — Privacy',
-    title: 'Encrypt by default.',
-    body: 'Infrastructure should not require trust. Keep the surface small, the logs minimal, and the keys yours.',
-  },
-] as const;
-
 function ProjectCard({ project, index }: { project: PublicProjectDTO; index: number }) {
   return (
     <article className="flex flex-col">
       <Link href={`/projects/${project.slug}`} className="group block">
-        <div className="aspect-[3/2] overflow-hidden border border-rule bg-surface">
+        <div className="aspect-[3/2] overflow-hidden border border-rule">
           {project.coverMedia ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={project.coverMedia.url}
               alt={project.coverMedia.altText || `${project.title} cover`}
-              className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.02]"
+              className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
             />
           ) : (
             <ProjectPlate project={project} className="transition-transform duration-500 group-hover:scale-[1.02]" />
@@ -482,7 +358,7 @@ function ProjectCard({ project, index }: { project: PublicProjectDTO; index: num
         </div>
       </Link>
       <p className="mt-4 font-mono text-[8.5px] uppercase tracking-[0.16em] text-accent">
-        {String(index).padStart(2, '0')} / {project.category || 'Engineering'}
+        {String(index).padStart(2, '0')} / {project.category || DEFAULT_PROJECT_CATEGORY}
       </p>
       <h3 className="mt-2 font-display text-2xl leading-tight text-ink">
         <Link href={`/projects/${project.slug}`} className="transition-colors hover:text-accent">

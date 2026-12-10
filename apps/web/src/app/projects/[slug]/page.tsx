@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import Markdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
+import { DEFAULT_PROJECT_CATEGORY } from '@portfolio/shared';
 import { ProjectPlate } from '@/components/ProjectPlate';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -88,7 +89,7 @@ export default async function ProjectDetailPage({
                   Work
                 </Link>
                 <span aria-hidden="true">/</span>
-                <span className="text-secondary">{project.category || 'Engineering'}</span>
+                <span className="text-secondary">{project.category || DEFAULT_PROJECT_CATEGORY}</span>
               </nav>
               <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.18em] text-accent">
                 Case study / {String(idx + 1).padStart(2, '0')}
@@ -143,7 +144,7 @@ export default async function ProjectDetailPage({
             </div>
 
             <div className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-10 lg:px-20">
-              <figure className="w-full overflow-hidden border border-rule bg-surface p-3 sm:p-6">
+              <figure className="w-full overflow-hidden border border-rule">
                 {project.coverMedia ? (
                   <a
                     href={project.coverMedia.url}
@@ -182,7 +183,7 @@ export default async function ProjectDetailPage({
                       Open full size ↗
                     </a>
                   )}
-                  <span>{project.category || 'Engineering'}</span>
+                  <span>{project.category || DEFAULT_PROJECT_CATEGORY}</span>
                 </span>
               </figcaption>
             </div>
@@ -350,7 +351,7 @@ export default async function ProjectDetailPage({
                           href={asset.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="block w-full overflow-hidden border border-rule bg-surface p-3 sm:p-6"
+                          className="block w-full overflow-hidden border border-rule"
                           title="Open full-resolution image"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}

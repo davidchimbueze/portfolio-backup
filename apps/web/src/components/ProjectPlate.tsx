@@ -197,10 +197,13 @@ function path(width: number, base: number, amp: number, phase: number, length: n
 
 function pickMotif(category: string): 'chart' | 'candles' | 'nodes' | 'hex' | 'grid' {
   const c = category.toLowerCase();
-  if (c.includes('machine') || c.includes('ml') || c.includes('data')) return 'chart';
+  if (c === 'ai & data' || c.includes('forecast') || c.includes('machine') || c.includes('ml') || c.includes('data')) {
+    return 'chart';
+  }
+  if (c === 'ai tooling' || c.includes('agent') || c.includes('mcp') || c.includes('tool')) return 'nodes';
+  if (c === 'infrastructure' || c.includes('infra') || c.includes('security') || c.includes('vpn')) return 'hex';
+  if (c === 'experiments') return 'grid';
   if (c.includes('trad') || c.includes('fin')) return 'candles';
-  if (c.includes('agent') || c.includes('auto') || c.includes('tool')) return 'nodes';
-  if (c.includes('infra') || c.includes('security') || c.includes('vpn')) return 'hex';
   return 'grid';
 }
 

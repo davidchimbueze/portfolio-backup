@@ -70,6 +70,11 @@ pre,
   outline-offset: 3px;
 }
 
+.contact-dialog::backdrop {
+  background: rgb(18 16 14 / 0.55);
+  backdrop-filter: blur(2px);
+}
+
 /* Long-form markdown on paper — no typography plugin in this stack. */
 .editorial-copy {
   color: var(--color-secondary);

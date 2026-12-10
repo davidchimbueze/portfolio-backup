@@ -1,15 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
-import type { PublicProjectDTO } from '@portfolio/shared';
+import { useMemo, useRef, useState } from 'react';
+import { sortProjectCategories, type PublicProjectDTO } from '@portfolio/shared';
+
+const PAGE_SIZE = 6;
 
 export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   const categories = useMemo(
-    () => ['All', ...Array.from(new Set(projects.map((p) => p.category).filter(Boolean)))],
+    () => ['All', ...sortProjectCategories(projects.map((project) => project.category))],
     [projects]
   );
 
@@ -32,6 +36,33 @@ export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
     });
   }, [projects, selectedCategory, query]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = filtered.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+  const pageEnd = Math.min(currentPage * PAGE_SIZE, filtered.length);
+  const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const selectCategory = (category: string) => {
+    setSelectedCategory(category);
+    setPage(1);
+  };
+
+  const updateQuery = (value: string) => {
+    setQuery(value);
+    setPage(1);
+  };
+
+  const goToPage = (next: number) => {
+    const clamped = Math.min(Math.max(1, next), totalPages);
+    setPage(clamped);
+    requestAnimationFrame(() => {
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth';
+      resultsRef.current?.scrollIntoView({ behavior, block: 'start' });
+    });
+  };
+
   if (projects.length === 0) {
     return (
       <p className="border border-rule bg-surface px-5 py-6 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
@@ -51,7 +82,7 @@ export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
                 key={cat}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => selectCategory(cat)}
                 className={`min-h-[30px] rounded-full border px-3 py-1 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors ${
                   active
                     ? 'border-ink bg-ink text-paper'
@@ -78,14 +109,14 @@ export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => updateQuery(event.target.value)}
             placeholder="Search title, stack, role…"
             className="w-full bg-transparent font-mono text-[10px] uppercase tracking-[0.1em] text-ink placeholder:text-muted focus:outline-none"
           />
           {query !== '' && (
             <button
               type="button"
-              onClick={() => setQuery('')}
+              onClick={() => updateQuery('')}
               className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted transition-colors hover:text-ink"
             >
               Clear
@@ -95,10 +126,18 @@ export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
       </div>
 
       <p aria-live="polite" className="mt-4 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-        {filtered.length} of {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+        {filtered.length === 0
+          ? `0 of ${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`
+          : `Showing ${pageStart}–${pageEnd} of ${filtered.length} ${
+              filtered.length === 1 ? 'project' : 'projects'
+            }`}
       </p>
 
-      <div className="mt-6 overflow-x-auto">
+      <div
+        ref={resultsRef}
+        id="project-index-results"
+        className="mt-6 scroll-mt-24 overflow-x-auto"
+      >
         <table className="w-full min-w-[560px] border-collapse text-left">
           <caption className="sr-only">
             Project index, filterable by category and searchable by title, stack and role
@@ -120,14 +159,20 @@ export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((project) => (
-              <tr key={project.id} className="group border-b border-rule/70 transition-colors hover:bg-surface">
+            {visible.map((project) => (
+              <tr key={project.id} className="group border-b border-rule/70">
                 <td className="py-4 pr-4 align-top">
                   <Link
                     href={`/projects/${project.slug}`}
-                    className="font-display text-[1.35rem] leading-snug text-ink transition-colors group-hover:text-accent"
+                    className="inline-flex items-baseline gap-1.5 font-display text-[1.35rem] leading-snug text-ink transition-colors group-hover:text-accent group-focus-within:text-accent"
                   >
                     {project.title}
+                    <span
+                      aria-hidden="true"
+                      className="text-[0.8em] text-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                    >
+                      ↗
+                    </span>
                   </Link>
                   {(project.tagline || project.summary) && (
                     <p className="mt-0.5 max-w-[42ch] truncate text-xs text-muted">
@@ -157,6 +202,50 @@ export function ProjectIndex({ projects }: { projects: PublicProjectDTO[] }) {
         <p className="py-8 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
           No projects match this filter.
         </p>
+      )}
+
+      {totalPages > 1 && (
+        <nav
+          aria-label="Project index pages"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4"
+        >
+          <button
+            type="button"
+            onClick={() => goToPage(currentPage - 1)}
+            disabled={currentPage === 1}
+            className="min-h-[32px] border border-rule px-3 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-secondary transition-colors hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← Previous
+          </button>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
+              <button
+                key={pageNumber}
+                type="button"
+                aria-label={`Page ${pageNumber}`}
+                aria-current={pageNumber === currentPage ? 'page' : undefined}
+                onClick={() => goToPage(pageNumber)}
+                className={`min-h-[32px] min-w-[32px] border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors ${
+                  pageNumber === currentPage
+                    ? 'border-ink bg-ink text-paper'
+                    : 'border-rule text-secondary hover:border-ink hover:text-ink'
+                }`}
+              >
+                {pageNumber}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => goToPage(currentPage + 1)}
+            disabled={currentPage === totalPages}
+            className="min-h-[32px] border border-rule px-3 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-secondary transition-colors hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next →
+          </button>
+        </nav>
       )}
     </div>
   );

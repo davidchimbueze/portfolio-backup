@@ -9,7 +9,6 @@ export function SiteFooter({ site }: { site: SiteSettingsDTO }) {
         <span className="text-secondary">
           © {year} {site.ownerName}
         </span>
-        <span className="hidden sm:inline">Built with Next.js + Neon</span>
         <Link href="/#work" className="text-secondary transition-colors hover:text-accent">
           Back to top ↑
         </Link>

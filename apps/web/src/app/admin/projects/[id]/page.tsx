@@ -3,19 +3,24 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import type {
-  AdminProjectDetailDTO,
-  MediaRole,
-  ProjectMetricDTO,
-  ProjectSectionDTO,
-  ProjectStatus,
-  ProjectVisibility,
-  SectionKind,
+import {
+  DEFAULT_PROJECT_CATEGORY,
+  isProjectCategory,
+  PROJECT_CATEGORIES,
+  type AdminProjectDetailDTO,
+  type MediaRole,
+  type ProjectMetricDTO,
+  type ProjectSectionDTO,
+  type ProjectStatus,
+  type ProjectVisibility,
+  type SectionKind,
 } from '@portfolio/shared';
 import { BranchSelector } from '@/components/BranchSelector';
 import { SnapshotRestoreDialog, type SnapshotDownloadInfo } from '@/components/SnapshotRestoreDialog';
 import { VisibilityToggle } from '@/components/VisibilityToggle';
 import { apiProxyFetch } from '@/lib/api';
+
+const CUSTOM_CATEGORY = '__custom__';
 
 export default function AdminProjectEditorPage() {
   const { id } = useParams<{ id: string }>();
@@ -26,7 +31,8 @@ export default function AdminProjectEditorPage() {
   const [title, setTitle] = useState('');
   const [tagline, setTagline] = useState('');
   const [summary, setSummary] = useState('');
-  const [category, setCategory] = useState('Engineering');
+  const [categoryChoice, setCategoryChoice] = useState<string>(DEFAULT_PROJECT_CATEGORY);
+  const [customCategory, setCustomCategory] = useState('');
   const [status, setStatus] = useState<ProjectStatus>('shipped');
   const [role, setRole] = useState('');
   const [teamSize, setTeamSize] = useState('');
@@ -61,7 +67,13 @@ export default function AdminProjectEditorPage() {
       setTitle(p.title);
       setTagline(p.tagline);
       setSummary(p.summary);
-      setCategory(p.category);
+      if (isProjectCategory(p.category)) {
+        setCategoryChoice(p.category);
+        setCustomCategory('');
+      } else {
+        setCategoryChoice(CUSTOM_CATEGORY);
+        setCustomCategory(p.category);
+      }
       setStatus(p.status);
       setRole(p.role);
       setTeamSize(p.teamSize);
@@ -96,13 +108,20 @@ export default function AdminProjectEditorPage() {
   }, [loadDetail]);
 
   const persistProject = async () => {
+    const resolvedCategory =
+      categoryChoice === CUSTOM_CATEGORY ? customCategory.trim() : categoryChoice;
+
+    if (!resolvedCategory) {
+      throw new Error('Choose a category or enter a custom category name.');
+    }
+
     await apiProxyFetch(`admin/projects/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({
         title,
         tagline,
         summary,
-        category,
+        category: resolvedCategory,
         status,
         role,
         teamSize,
@@ -312,7 +331,38 @@ export default function AdminProjectEditorPage() {
           </div>
           <div>
             <label htmlFor="category" className="block font-mono text-xs text-gray-300">Category</label>
-            <input id="category" value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+            <select
+              id="category"
+              value={categoryChoice}
+              onChange={(e) => {
+                const value = e.target.value;
+                setCategoryChoice(value);
+                if (value !== CUSTOM_CATEGORY) setCustomCategory('');
+              }}
+              className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100"
+            >
+              {PROJECT_CATEGORIES.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+              <option value={CUSTOM_CATEGORY}>Custom category…</option>
+            </select>
+            {categoryChoice === CUSTOM_CATEGORY && (
+              <div className="mt-2">
+                <label htmlFor="custom-category" className="block font-mono text-[10px] text-gray-400">
+                  Custom category name
+                </label>
+                <input
+                  id="custom-category"
+                  value={customCategory}
+                  maxLength={80}
+                  onChange={(e) => setCustomCategory(e.target.value)}
+                  placeholder="e.g. Research Prototypes"
+                  className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100"
+                />
+              </div>
+            )}
           </div>
           <div>
             <label htmlFor="role" className="block font-mono text-xs text-gray-300">Your Role</label>

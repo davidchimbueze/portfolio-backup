@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_PROJECT_CATEGORY } from './categories.js';
 
 export const ALLOWED_MEDIA_MIME_TYPES = [
   'image/jpeg',
@@ -87,7 +88,7 @@ export const createProjectSchema = z.object({
   tagline: z.string().max(240).default(''),
   summary: z.string().max(500).default(''),
   contentMd: z.string().max(50_000).default(''),
-  category: z.string().max(80).default('Engineering'),
+  category: z.string().max(80).default(DEFAULT_PROJECT_CATEGORY),
   status: z.enum(['shipped', 'in_progress', 'paused', 'archived']).default('shipped'),
   role: z.string().max(120).default(''),
   teamSize: z.string().max(40).default(''),

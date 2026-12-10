@@ -27,6 +27,54 @@ test.describe('Public portfolio visibility & admin auth gate', () => {
     expect(body).toContain('<channel>');
   });
 
+  test('retired home sections are gone', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Working across')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'How work.' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Tools, not badges.' })).toHaveCount(0);
+    await expect(page.getByText('Built with Next.js + Neon')).toHaveCount(0);
+  });
+
+  test('contact opens as an overlay without resume or booking links', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Contact', exact: true }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(dialog.getByText(/Download résumé/i)).toHaveCount(0);
+    await expect(dialog.getByRole('link', { name: /book/i })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  test('mobile menu opens, navigates and closes with Escape', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    const mobileNav = page.getByRole('navigation', { name: 'Primary mobile' });
+    await expect(mobileNav).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: /Writing/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(mobileNav).toHaveCount(0);
+  });
+
+  test('project index paginates at six projects per page', async ({ page }) => {
+    await page.goto('/');
+    const rows = page.locator('#project-index-results tbody tr');
+    const pageTwo = page.getByRole('button', { name: 'Page 2', exact: true });
+    if ((await pageTwo.count()) === 0) {
+      test.skip(true, 'Not enough published projects to paginate in this environment');
+      return;
+    }
+    await expect(rows).toHaveCount(6);
+    await pageTwo.click();
+    await expect(pageTwo).toHaveAttribute('aria-current', 'page');
+    const secondPageCount = await rows.count();
+    expect(secondPageCount).toBeGreaterThan(0);
+    expect(secondPageCount).toBeLessThanOrEqual(6);
+    await expect(page.getByRole('button', { name: /Previous/ })).toBeEnabled();
+  });
+
   test('search filters the project index down to an empty state', async ({ page }) => {
     await page.goto('/');
     const search = page.getByRole('searchbox', { name: 'Search projects' });

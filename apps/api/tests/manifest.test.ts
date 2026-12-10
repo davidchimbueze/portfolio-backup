@@ -54,7 +54,7 @@ function projectRow(overrides: Row): Row {
     tagline: '',
     summary: 'Summary',
     contentMd: '',
-    category: 'Engineering',
+    category: 'Full-Stack / Desktop Apps',
     status: 'shipped',
     role: '',
     teamSize: '',

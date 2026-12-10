@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { ContactLinkDTO, PublicProjectDTO } from '@portfolio/shared';
+import { DEFAULT_PROJECT_CATEGORY, type ContactLinkDTO, type PublicProjectDTO } from '@portfolio/shared';
 
 export const projectVisibilityEnum = pgEnum('project_visibility', ['private', 'public']);
 export const snapshotStatusEnum = pgEnum('snapshot_status', ['pending', 'completed', 'failed']);
@@ -70,7 +70,7 @@ export const projects = pgTable(
     tagline: text('tagline').notNull().default(''),
     summary: text('summary').notNull().default(''),
     contentMd: text('content_md').notNull().default(''),
-    category: text('category').notNull().default('Engineering'),
+    category: text('category').notNull().default(DEFAULT_PROJECT_CATEGORY),
     status: text('status').notNull().default('shipped'),
     role: text('role').notNull().default(''),
     teamSize: text('team_size').notNull().default(''),

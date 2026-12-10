@@ -17,7 +17,7 @@ describe('visibility & admin auth isolation', () => {
       tagline: 'Fast app',
       summary: 'Visible',
       contentMd: '# Details',
-      category: 'Engineering',
+      category: 'Full-Stack / Desktop Apps',
       status: 'shipped',
       role: 'Lead',
       teamSize: '1',
