@@ -9,6 +9,7 @@ import { registerAuthRoutes } from './routes/auth.js';
 import { registerWebhookRoutes } from './routes/webhooks.js';
 import { RepoPoller } from './worker/poller.js';
 import { SyncWorker } from './worker/sync.js';
+import { startExportScheduler } from './worker/export-scheduler.js';
 
 async function start(): Promise<void> {
   const app = Fastify({ logger: true });
@@ -36,6 +37,7 @@ async function start(): Promise<void> {
 
   if (backgroundJobsEnabled) {
     poller.start();
+    startExportScheduler(db, storage);
   }
 
   const port = Number(process.env.PORT ?? 4000);

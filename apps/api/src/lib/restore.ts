@@ -37,6 +37,15 @@ export async function listBundleHeads(bundlePath: string): Promise<Record<string
   return heads;
 }
 
+/** Tag names a bundle advertises, without the `refs/tags/` prefix. */
+export async function listBundleTags(bundlePath: string): Promise<string[]> {
+  const heads = await listBundleHeads(bundlePath);
+  return Object.keys(heads)
+    .filter((ref) => ref.startsWith('refs/tags/'))
+    .map((ref) => ref.slice('refs/tags/'.length))
+    .sort();
+}
+
 export function branchHeads(refs: Record<string, string>): Record<string, string> {
   const heads: Record<string, string> = {};
   for (const [ref, sha] of Object.entries(refs)) {
@@ -108,4 +117,49 @@ export async function verifySnapshotBundle(
 
   result.ok = result.missingBranches.length === 0 && result.mismatchedBranches.length === 0;
   return result;
+}
+
+export interface RestoredClone {
+  directory: string;
+  branches: string[];
+  tags: string[];
+}
+
+/**
+ * Clones a bundle into a working directory and detaches it from the bundle.
+ *
+ * The clone's `origin` points at a local file, so it is removed. A push must
+ * therefore go to an explicit new remote that the owner chooses.
+ */
+export async function cloneBundleToDirectory(
+  bundlePath: string,
+  targetDir: string
+): Promise<RestoredClone> {
+  await git(['clone', '--quiet', bundlePath, targetDir]);
+  await git(['-C', targetDir, 'remote', 'remove', 'origin']).catch(() => undefined);
+
+  const branchOutput = await git([
+    '-C',
+    targetDir,
+    'for-each-ref',
+    '--format=%(refname:short)',
+    'refs/heads',
+  ]);
+  const tagOutput = await git(['-C', targetDir, 'tag', '--list']);
+
+  return {
+    directory: targetDir,
+    branches: branchOutput.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+    tags: tagOutput.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+  };
+}
+
+/** Checks a bundle's header and object integrity without restoring it. */
+export async function verifyBundleFile(bundlePath: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await git(['bundle', 'verify', bundlePath]);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
 }

@@ -15,19 +15,16 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { and, desc, eq, or } from 'drizzle-orm';
 import { loadEnvFile } from '../lib/load-env.js';
 import { bundleFilename } from '../lib/snapshot-filename.js';
 
 loadEnvFile();
 
-const execFileAsync = promisify(execFile);
 const { db, sqlClient } = await import('../db/index.js');
 const { backupSnapshots, projects } = await import('../db/schema.js');
 const { StorageClient } = await import('../lib/s3.js');
-const { verifySnapshotBundle } = await import('../lib/restore.js');
+const { verifySnapshotBundle, cloneBundleToDirectory } = await import('../lib/restore.js');
 
 const args = process.argv.slice(2);
 const valueOf = (flag: string): string | undefined => {
@@ -125,30 +122,12 @@ console.log(`Verified ${Object.keys(row.branchRefs).length} tracked branch head(
 
 try {
   await fs.mkdir(path.dirname(targetDir), { recursive: true });
-  await execFileAsync('git', ['clone', '--quiet', bundlePath, targetDir], {
-    timeout: 10 * 60 * 1000,
-  });
-  // The clone's origin points at a temporary bundle file. Remove it so a push
-  // must go to a deliberate new remote.
-  await execFileAsync('git', ['-C', targetDir, 'remote', 'remove', 'origin'], {
-    timeout: 30_000,
-  }).catch(() => undefined);
-
-  const { stdout: branches } = await execFileAsync(
-    'git',
-    ['-C', targetDir, 'for-each-ref', '--format=%(refname:short)', 'refs/heads'],
-    { timeout: 30_000 }
-  );
-  const { stdout: tags } = await execFileAsync(
-    'git',
-    ['-C', targetDir, 'tag', '--list'],
-    { timeout: 30_000 }
-  );
+  const clone = await cloneBundleToDirectory(bundlePath, targetDir);
 
   console.log('');
-  console.log(`Restored into ${targetDir}`);
-  console.log(`Branches: ${branches.trim().split(/\r?\n/).filter(Boolean).join(', ') || 'none'}`);
-  console.log(`Tags: ${tags.trim().split(/\r?\n/).filter(Boolean).join(', ') || 'none'}`);
+  console.log(`Restored into ${clone.directory}`);
+  console.log(`Branches: ${clone.branches.join(', ') || 'none'}`);
+  console.log(`Tags: ${clone.tags.join(', ') || 'none'}`);
   console.log('');
   console.log('Next steps:');
   console.log('  1. Create an empty repository on any host (GitHub, GitLab, Codeberg, self-hosted).');

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { verifySnapshotBundle } from '../src/lib/restore.js';
+import { listBundleTags, verifySnapshotBundle } from '../src/lib/restore.js';
 
 let workDir: string;
 let bundlePath: string;
@@ -29,6 +29,7 @@ beforeAll(async () => {
   const dev = git(['rev-parse', 'HEAD']).trim();
 
   bundlePath = path.join(workDir, 'repo.bundle');
+  git(['tag', 'v1.0.0']);
   git(['bundle', 'create', bundlePath, '--all']);
   heads = { main, dev };
 }, 60_000);
@@ -67,5 +68,9 @@ describe('snapshot restore drill', () => {
     expect(result.ok).toBe(false);
     expect(result.verified).toBe(false);
     expect(result.error).toBeTruthy();
+  });
+
+  it('lists the tags carried by the bundle', async () => {
+    await expect(listBundleTags(bundlePath)).resolves.toContain('v1.0.0');
   });
 });

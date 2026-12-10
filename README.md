@@ -45,3 +45,76 @@ For local runs, `npm run dev:env --workspace=apps/api` loads the repository
 root `.env` (the plain `dev` script expects variables to come from your shell).
 Set `DISABLE_BACKGROUND_JOBS=true` in that `.env` when you want a read-only API
 instance that does not run startup snapshot recovery or the background poller.
+
+## Monthly Encrypted Offsite Export (Google Drive)
+
+Neon hosts the database only; it cannot run jobs. The export therefore runs
+inside the API container (Fly.io, Render, Koyeb or a VPS) on a cron schedule,
+reads snapshots from object storage, encrypts them in that container's temporary
+space, and uploads directly to Google Drive with `rclone`. No laptop and no
+persistent disk are involved.
+
+Layout of each monthly folder (`2026-12/`):
+
+| File | Contents |
+| --- | --- |
+| `01.bundle.age` | Newest completed snapshot of one repository, encrypted |
+| `catalog.json.age` | Encrypted index: repository, branch heads, tags, checksum, size |
+| `SHA256SUMS` | Checksums of the encrypted files |
+| `RESTORE.txt` | Restore steps, with no repository names in plain text |
+
+Bundle file names are intentionally neutral so a Drive listing does not reveal
+private repository names. The last six monthly folders are kept; older ones are
+purged after a successful upload.
+
+### One-time setup
+
+1. Create the age key pair and **store the identity offline**:
+   ```bash
+   npm run restore:keygen --workspace=apps/api
+   ```
+2. Configure a Google Drive remote with rclone on a trusted machine:
+   ```bash
+   rclone config    # new remote -> drive -> name it gdrive
+   ```
+3. Give the server the remote **through environment variables**, so no config
+   file is needed on an ephemeral container:
+   ```
+   RCLONE_CONFIG_GDRIVE_TYPE=drive
+   RCLONE_CONFIG_GDRIVE_SCOPE=drive.file
+   RCLONE_CONFIG_GDRIVE_TOKEN=<the JSON token printed by rclone config>
+   ```
+4. Set the export variables:
+   ```
+   AGE_RECIPIENT=age1...
+   RCLONE_REMOTE=gdrive:PortfolioBackups
+   EXPORT_ENABLED=true
+   EXPORT_CRON=0 3 1 * *        # 03:00 on the 1st; folder = previous month
+   EXPORT_KEEP_MONTHS=6
+   EXPORT_LATEST=1              # newest snapshot per repository
+   # EXPORT_TIMEZONE=Europe/Berlin
+   ```
+5. Rebuild the API image so `rclone` is installed (already in the Dockerfile).
+
+Run it once by hand to prove the credentials work:
+
+```bash
+npm run restore:export --workspace=apps/api -- \
+  --rclone-remote gdrive:PortfolioBackups
+```
+
+### Restore from an encrypted export
+
+```bash
+# List the snapshots (decrypts the catalog)
+npm run restore:open --workspace=apps/api -- \
+  --catalog catalog.json.age --identity <identity-file>
+
+# Restore one bundle; output defaults to ./restored/<slug>
+npm run restore:open --workspace=apps/api -- \
+  --catalog catalog.json.age --identity <identity-file> \
+  --file 01.bundle.age --to ./restored/portfolio
+```
+
+The command verifies the bundle, clones all branches and tags, removes
+`origin`, and prints the three push commands for a new Git host.
