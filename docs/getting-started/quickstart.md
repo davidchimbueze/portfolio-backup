@@ -18,8 +18,8 @@ Optional for later: a Backblaze B2 bucket and an `age` key pair for monthly expo
 ## 1. Install
 
 ```bash
-git clone <your-repository-url>
-cd personal-portfolio-backup
+git clone https://github.com/davidchimbueze/portfolio-backup.git
+cd portfolio-backup
 npm install
 ```
 

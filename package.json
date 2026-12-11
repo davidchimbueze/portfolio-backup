@@ -1,5 +1,5 @@
 {
-  "name": "personal-portfolio-backup",
+  "name": "portfolio-backup",
   "version": "1.0.0",
   "private": true,
   "description": "A single-owner portfolio site with an automated, restorable GitHub project backup system.",
@@ -7,12 +7,12 @@
   "author": "Portfolio Backup contributors",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/davidchimbueze/personal-portfolio-backup.git"
+    "url": "git+https://github.com/davidchimbueze/portfolio-backup.git"
   },
   "bugs": {
-    "url": "https://github.com/davidchimbueze/personal-portfolio-backup/issues"
+    "url": "https://github.com/davidchimbueze/portfolio-backup/issues"
   },
-  "homepage": "https://github.com/davidchimbueze/personal-portfolio-backup#readme",
+  "homepage": "https://github.com/davidchimbueze/portfolio-backup#readme",
   "workspaces": [
     "packages/shared",
     "apps/api",
