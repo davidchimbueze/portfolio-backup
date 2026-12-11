@@ -5,6 +5,14 @@
   "description": "A single-owner portfolio site with an automated, restorable GitHub project backup system.",
   "license": "Apache-2.0",
   "author": "Portfolio Backup contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidchimbueze/personal-portfolio-backup.git"
+  },
+  "bugs": {
+    "url": "https://github.com/davidchimbueze/personal-portfolio-backup/issues"
+  },
+  "homepage": "https://github.com/davidchimbueze/personal-portfolio-backup#readme",
   "workspaces": [
     "packages/shared",
     "apps/api",
