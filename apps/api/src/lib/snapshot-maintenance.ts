@@ -7,7 +7,7 @@ import { computeContentHash } from './snapshot-hash.js';
 export const FAILED_SNAPSHOT_RETENTION_DAYS = 7;
 const DELETE_BATCH_SIZE = 500;
 
-export interface DuplicatePruneResult {
+interface DuplicatePruneResult {
   duplicatesRemoved: number;
   hashesFilled: number;
   bytesReclaimed: number;

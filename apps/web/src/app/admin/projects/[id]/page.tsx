@@ -262,7 +262,7 @@ export default function AdminProjectEditorPage() {
 
   if (!detail) {
     return (
-      <main id="main-content" className="mx-auto max-w-4xl py-12 font-mono text-xs text-gray-400">
+      <main id="main-content" className="mx-auto max-w-4xl py-12 font-mono text-xs text-console-muted">
         {error ? error : 'Loading project…'}
       </main>
     );
@@ -276,13 +276,13 @@ export default function AdminProjectEditorPage() {
 
   return (
     <main id="main-content" className="mx-auto max-w-4xl space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#232834] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-console-line pb-4">
         <div>
-          <Link href="/admin" className="font-mono text-xs text-emerald-400 hover:underline">
+          <Link href="/admin" className="font-mono text-xs text-emerald hover:underline">
             ← Back to Dashboard
           </Link>
-          <h1 className="mt-1 text-2xl font-bold text-gray-50">{detail.project.title}</h1>
-          <p className="font-mono text-xs text-gray-500">
+          <h1 className="mt-1 text-2xl font-bold text-console-text">{detail.project.title}</h1>
+          <p className="font-mono text-xs text-console-dim">
             {detail.project.githubFullName} · {detail.project.publishState}
           </p>
         </div>
@@ -291,14 +291,14 @@ export default function AdminProjectEditorPage() {
           <button
             type="button"
             onClick={handleRefreshFromGitHub}
-            className="min-h-[38px] rounded border border-[#232834] bg-[#171b23] px-3 py-1.5 font-mono text-xs text-gray-200 hover:border-emerald-500/50"
+            className="min-h-[38px] rounded border border-console-line bg-console-elevated px-3 py-1.5 font-mono text-xs text-console-text hover:border-emerald/50"
           >
             Refresh from GitHub
           </button>
           <button
             type="button"
             onClick={handlePublish}
-            className="min-h-[38px] rounded bg-emerald-500 px-3.5 py-1.5 font-mono text-xs font-semibold text-black hover:bg-emerald-400"
+            className="min-h-[38px] rounded bg-emerald px-3.5 py-1.5 font-mono text-xs font-semibold text-console-bg hover:bg-emerald"
           >
             {detail.project.publishState === 'published' ? 'Publish changes' : 'Publish Live'}
           </button>
@@ -306,7 +306,7 @@ export default function AdminProjectEditorPage() {
             <button
               type="button"
               onClick={handleUnpublish}
-              className="min-h-[38px] rounded border border-[#232834] bg-[#171b23] px-3 py-1.5 font-mono text-xs text-gray-200 hover:border-red-500/50 hover:text-red-300"
+              className="min-h-[38px] rounded border border-console-line bg-console-elevated px-3 py-1.5 font-mono text-xs text-console-text hover:border-danger/50 hover:text-danger"
             >
               Unpublish
             </button>
@@ -320,17 +320,17 @@ export default function AdminProjectEditorPage() {
         </div>
       )}
 
-      {error && <div role="alert" className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
-      {statusMsg && <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">{statusMsg}</div>}
+      {error && <div role="alert" className="rounded border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{error}</div>}
+      {statusMsg && <div className="rounded border border-emerald/40 bg-emerald/10 p-3 text-sm text-emerald">{statusMsg}</div>}
 
-      <form onSubmit={handleSaveDraft} className="space-y-6 rounded-lg border border-[#232834] bg-[#11141a] p-6">
+      <form onSubmit={handleSaveDraft} className="space-y-6 rounded-lg border border-console-line bg-console p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="title" className="block font-mono text-xs text-gray-300">Title</label>
-            <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+            <label htmlFor="title" className="block font-mono text-xs text-console-muted">Title</label>
+            <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
           </div>
           <div>
-            <label htmlFor="category" className="block font-mono text-xs text-gray-300">Category</label>
+            <label htmlFor="category" className="block font-mono text-xs text-console-muted">Category</label>
             <select
               id="category"
               value={categoryChoice}
@@ -339,7 +339,7 @@ export default function AdminProjectEditorPage() {
                 setCategoryChoice(value);
                 if (value !== CUSTOM_CATEGORY) setCustomCategory('');
               }}
-              className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100"
+              className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text"
             >
               {PROJECT_CATEGORIES.map((name) => (
                 <option key={name} value={name}>
@@ -350,7 +350,7 @@ export default function AdminProjectEditorPage() {
             </select>
             {categoryChoice === CUSTOM_CATEGORY && (
               <div className="mt-2">
-                <label htmlFor="custom-category" className="block font-mono text-[10px] text-gray-400">
+                <label htmlFor="custom-category" className="block font-mono text-[10px] text-console-muted">
                   Custom category name
                 </label>
                 <input
@@ -359,18 +359,18 @@ export default function AdminProjectEditorPage() {
                   maxLength={80}
                   onChange={(e) => setCustomCategory(e.target.value)}
                   placeholder="e.g. Research Prototypes"
-                  className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100"
+                  className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text"
                 />
               </div>
             )}
           </div>
           <div>
-            <label htmlFor="role" className="block font-mono text-xs text-gray-300">Your Role</label>
-            <input id="role" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Lead Engineer" className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+            <label htmlFor="role" className="block font-mono text-xs text-console-muted">Your Role</label>
+            <input id="role" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Lead Engineer" className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
           </div>
           <div>
-            <label htmlFor="status" className="block font-mono text-xs text-gray-300">Status</label>
-            <select id="status" value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100">
+            <label htmlFor="status" className="block font-mono text-xs text-console-muted">Status</label>
+            <select id="status" value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)} className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text">
               <option value="shipped">shipped</option>
               <option value="in_progress">in_progress</option>
               <option value="paused">paused (shipped, inactive)</option>
@@ -380,49 +380,49 @@ export default function AdminProjectEditorPage() {
         </div>
 
         <div>
-          <label htmlFor="tagline" className="block font-mono text-xs text-gray-300">Tagline (One-line outcome)</label>
-          <input id="tagline" value={tagline} onChange={(e) => setTagline(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          <label htmlFor="tagline" className="block font-mono text-xs text-console-muted">Tagline (One-line outcome)</label>
+          <input id="tagline" value={tagline} onChange={(e) => setTagline(e.target.value)} className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label htmlFor="liveUrl" className="block font-mono text-xs text-gray-300">Live URL</label>
-            <input id="liveUrl" value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+            <label htmlFor="liveUrl" className="block font-mono text-xs text-console-muted">Live URL</label>
+            <input id="liveUrl" value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
           </div>
           <div>
-            <label htmlFor="demoUrl" className="block font-mono text-xs text-gray-300">Demo Video URL</label>
-            <input id="demoUrl" value={demoVideoUrl} onChange={(e) => setDemoVideoUrl(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+            <label htmlFor="demoUrl" className="block font-mono text-xs text-console-muted">Demo Video URL</label>
+            <input id="demoUrl" value={demoVideoUrl} onChange={(e) => setDemoVideoUrl(e.target.value)} className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
           </div>
           <div>
-            <label htmlFor="docsUrl" className="block font-mono text-xs text-gray-300">Docs URL</label>
-            <input id="docsUrl" value={docsUrl} onChange={(e) => setDocsUrl(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+            <label htmlFor="docsUrl" className="block font-mono text-xs text-console-muted">Docs URL</label>
+            <input id="docsUrl" value={docsUrl} onChange={(e) => setDocsUrl(e.target.value)} className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-6 font-mono text-xs text-gray-300">
+        <div className="flex flex-wrap gap-6 font-mono text-xs text-console-muted">
           <label className="inline-flex items-center gap-2">
-            <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} className="accent-emerald-500" />
+            <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} className="accent-emerald" />
             Featured in Selected Work
           </label>
           <label className="inline-flex items-center gap-2">
-            <input type="checkbox" checked={showRepoLink} onChange={(e) => setShowRepoLink(e.target.checked)} className="accent-emerald-500" />
+            <input type="checkbox" checked={showRepoLink} onChange={(e) => setShowRepoLink(e.target.checked)} className="accent-emerald" />
             Show public GitHub repo link
           </label>
         </div>
 
         <div>
-          <label htmlFor="tech" className="block font-mono text-xs text-gray-300">Tech Stack (comma-separated)</label>
-          <input id="tech" value={techStackText} onChange={(e) => setTechStackText(e.target.value)} className="mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
+          <label htmlFor="tech" className="block font-mono text-xs text-console-muted">Tech Stack (comma-separated)</label>
+          <input id="tech" value={techStackText} onChange={(e) => setTechStackText(e.target.value)} className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
         </div>
 
         {/* Impact Metrics */}
-        <div className="space-y-2 border-t border-[#232834] pt-4">
+        <div className="space-y-2 border-t border-console-line pt-4">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-xs font-semibold text-emerald-400">Impact Metrics</span>
+            <span className="font-mono text-xs font-semibold text-emerald">Impact Metrics</span>
             <button
               type="button"
               onClick={() => setMetrics([...metrics, { id: crypto.randomUUID(), label: 'Latency', value: '<50ms', sortOrder: metrics.length }])}
-              className="font-mono text-xs text-emerald-400 hover:underline"
+              className="font-mono text-xs text-emerald hover:underline"
             >
               + Add Metric
             </button>
@@ -433,18 +433,18 @@ export default function AdminProjectEditorPage() {
                 value={m.label}
                 onChange={(e) => setMetrics(metrics.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))}
                 placeholder="Label (e.g. p95 Latency)"
-                className="flex-1 rounded border border-[#232834] bg-[#090b0e] px-3 py-1.5 text-sm text-gray-100"
+                className="flex-1 rounded border border-console-line bg-console-input px-3 py-1.5 text-sm text-console-text"
               />
               <input
                 value={m.value}
                 onChange={(e) => setMetrics(metrics.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))}
                 placeholder="Value (e.g. 40% faster)"
-                className="w-40 rounded border border-[#232834] bg-[#090b0e] px-3 py-1.5 text-sm text-gray-100"
+                className="w-40 rounded border border-console-line bg-console-input px-3 py-1.5 text-sm text-console-text"
               />
               <button
                 type="button"
                 onClick={() => setMetrics(metrics.filter((_, i) => i !== idx))}
-                className="px-2 font-mono text-xs text-red-400"
+                className="px-2 font-mono text-xs text-danger"
               >
                 ×
               </button>
@@ -453,9 +453,9 @@ export default function AdminProjectEditorPage() {
         </div>
 
         {/* Case Study Sections */}
-        <div className="space-y-3 border-t border-[#232834] pt-4">
+        <div className="space-y-3 border-t border-console-line pt-4">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-xs font-semibold text-emerald-400">Case Study Sections</span>
+            <span className="font-mono text-xs font-semibold text-emerald">Case Study Sections</span>
             <button
               type="button"
               onClick={() =>
@@ -464,20 +464,20 @@ export default function AdminProjectEditorPage() {
                   { id: crypto.randomUUID(), kind: 'problem', title: 'Problem', bodyMd: '', sortOrder: sections.length },
                 ])
               }
-              className="font-mono text-xs text-emerald-400 hover:underline"
+              className="font-mono text-xs text-emerald hover:underline"
             >
               + Add Section
             </button>
           </div>
           {sections.map((sec, idx) => (
-            <div key={sec.id} className="space-y-2 rounded border border-[#232834] bg-[#090b0e] p-3">
+            <div key={sec.id} className="space-y-2 rounded border border-console-line bg-console-input p-3">
               <div className="flex gap-2">
                 <select
                   value={sec.kind}
                   onChange={(e) =>
                     setSections(sections.map((x, i) => (i === idx ? { ...x, kind: e.target.value as SectionKind } : x)))
                   }
-                  className="rounded border border-[#232834] bg-[#11141a] px-2 py-1 font-mono text-xs text-gray-200"
+                  className="rounded border border-console-line bg-console px-2 py-1 font-mono text-xs text-console-text"
                 >
                   <option value="problem">problem</option>
                   <option value="approach">approach</option>
@@ -488,12 +488,12 @@ export default function AdminProjectEditorPage() {
                 <input
                   value={sec.title}
                   onChange={(e) => setSections(sections.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))}
-                  className="flex-1 rounded border border-[#232834] bg-[#11141a] px-2.5 py-1 text-sm text-gray-100"
+                  className="flex-1 rounded border border-console-line bg-console px-2.5 py-1 text-sm text-console-text"
                 />
                 <button
                   type="button"
                   onClick={() => setSections(sections.filter((_, i) => i !== idx))}
-                  className="px-2 font-mono text-xs text-red-400"
+                  className="px-2 font-mono text-xs text-danger"
                 >
                   Remove
                 </button>
@@ -502,26 +502,26 @@ export default function AdminProjectEditorPage() {
                 rows={4}
                 value={sec.bodyMd}
                 onChange={(e) => setSections(sections.map((x, i) => (i === idx ? { ...x, bodyMd: e.target.value } : x)))}
-                className="w-full rounded border border-[#232834] bg-[#11141a] px-3 py-2 font-mono text-xs text-gray-200"
+                className="w-full rounded border border-console-line bg-console px-3 py-2 font-mono text-xs text-console-text"
               />
             </div>
           ))}
         </div>
 
-        <div className="border-t border-[#232834] pt-4">
-          <span className="mb-2 block font-mono text-xs text-gray-300">Tracked Branches</span>
+        <div className="border-t border-console-line pt-4">
+          <span className="mb-2 block font-mono text-xs text-console-muted">Tracked Branches</span>
           <BranchSelector availableBranches={availableBranches} selectedBranches={trackedBranches} onChange={setTrackedBranches} />
         </div>
 
-        <div className="border-t border-[#232834] pt-4">
-          <label htmlFor="retention-limit" className="mb-2 block font-mono text-xs text-gray-300">
+        <div className="border-t border-console-line pt-4">
+          <label htmlFor="retention-limit" className="mb-2 block font-mono text-xs text-console-muted">
             Snapshots kept
           </label>
           <select
             id="retention-limit"
             value={retentionLimit}
             onChange={(e) => setRetentionLimit(Number(e.target.value))}
-            className="min-h-[38px] rounded border border-[#232834] bg-[#11141a] px-2.5 py-1.5 font-mono text-xs text-gray-100"
+            className="min-h-[38px] rounded border border-console-line bg-console px-2.5 py-1.5 font-mono text-xs text-console-text"
           >
             {[3, 5, 10, 25].map((value) => (
               <option key={value} value={value}>
@@ -529,52 +529,52 @@ export default function AdminProjectEditorPage() {
               </option>
             ))}
           </select>
-          <p className="mt-2 font-mono text-[10px] text-gray-500">
+          <p className="mt-2 font-mono text-[10px] text-console-dim">
             Newest {retentionLimit} distinct states are kept. The oldest is removed when the next snapshot arrives.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-          <button type="submit" className="min-h-[42px] rounded bg-emerald-500 px-4 py-2 font-mono text-xs font-semibold text-black hover:bg-emerald-400">
+          <button type="submit" className="min-h-[42px] rounded bg-emerald px-4 py-2 font-mono text-xs font-semibold text-console-bg hover:bg-emerald">
             Save Draft
           </button>
-          <button type="button" onClick={handleDeleteProject} className="min-h-[42px] rounded border border-red-500/40 px-4 py-2 font-mono text-xs font-medium text-red-400 hover:bg-red-500/10">
+          <button type="button" onClick={handleDeleteProject} className="min-h-[42px] rounded border border-danger/40 px-4 py-2 font-mono text-xs font-medium text-danger hover:bg-danger/10">
             Delete Repo & Backups
           </button>
         </div>
       </form>
 
       {/* Media Manager */}
-      <section className="space-y-4 rounded-lg border border-[#232834] bg-[#11141a] p-6">
-        <h2 className="text-base font-semibold text-gray-100">Project Media</h2>
+      <section className="space-y-4 rounded-lg border border-console-line bg-console p-6">
+        <h2 className="text-base font-semibold text-console-text">Project Media</h2>
         <div className="grid gap-3 sm:grid-cols-3">
-          <input value={altText} onChange={(e) => setAltText(e.target.value)} placeholder="Alt text (required)" className="rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
-          <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption (optional)" className="rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
-          <select value={mediaRole} onChange={(e) => setMediaRole(e.target.value as MediaRole)} className="rounded border border-[#232834] bg-[#090b0e] px-3 py-2 font-mono text-xs text-gray-200">
+          <input value={altText} onChange={(e) => setAltText(e.target.value)} placeholder="Alt text (required)" className="rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
+          <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption (optional)" className="rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
+          <select value={mediaRole} onChange={(e) => setMediaRole(e.target.value as MediaRole)} className="rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text">
             <option value="cover">cover</option>
             <option value="gallery">gallery</option>
             <option value="architecture">architecture</option>
           </select>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <label className="inline-flex items-center gap-2 font-mono text-xs text-gray-300">
-            <input type="checkbox" checked={isPublicCover} onChange={(e) => setIsPublicCover(e.target.checked)} className="accent-emerald-500" />
+          <label className="inline-flex items-center gap-2 font-mono text-xs text-console-muted">
+            <input type="checkbox" checked={isPublicCover} onChange={(e) => setIsPublicCover(e.target.checked)} className="accent-emerald" />
             Set as public cover
           </label>
           <input
             type="file"
             onChange={handleFileUpload}
-            className="block cursor-pointer font-mono text-xs text-gray-300 file:mr-4 file:cursor-pointer file:rounded-[2px] file:border file:border-emerald-500/40 file:bg-emerald-500/15 file:px-4 file:py-2 file:font-mono file:text-[11px] file:font-semibold file:uppercase file:tracking-[0.1em] file:text-emerald-300 file:transition-colors hover:file:border-emerald-400 hover:file:bg-emerald-500/25"
+            className="block cursor-pointer font-mono text-xs text-console-muted file:mr-4 file:cursor-pointer file:rounded-[2px] file:border file:border-emerald/40 file:bg-emerald/15 file:px-4 file:py-2 file:font-mono file:text-[11px] file:font-semibold file:uppercase file:tracking-[0.1em] file:text-emerald file:transition-colors hover:file:border-emerald hover:file:bg-emerald/25"
           />
         </div>
-        <ul className="divide-y divide-[#232834] text-sm">
+        <ul className="divide-y divide-console-line text-sm">
           {detail.mediaAssets.map((a) => (
-            <li key={a.id} className="flex items-center justify-between py-2 font-mono text-xs text-gray-300">
+            <li key={a.id} className="flex items-center justify-between py-2 font-mono text-xs text-console-muted">
               <span>{a.filename} · {a.role} · {a.altText || 'no alt text'}</span>
               <button
                 type="button"
                 onClick={() => apiProxyFetch(`admin/media/${a.id}`, { method: 'DELETE' }).then(loadDetail)}
-                className="text-red-400 hover:underline"
+                className="text-danger hover:underline"
               >
                 Delete
               </button>
@@ -584,15 +584,15 @@ export default function AdminProjectEditorPage() {
       </section>
 
       {/* Backup Snapshots & Restore */}
-      <section className="space-y-3 rounded-lg border border-[#232834] bg-[#11141a] p-6">
-        <h2 className="text-base font-semibold text-gray-100">Backup Snapshots & Restore</h2>
-        <ul className="divide-y divide-[#232834] font-mono text-xs">
+      <section className="space-y-3 rounded-lg border border-console-line bg-console p-6">
+        <h2 className="text-base font-semibold text-console-text">Backup Snapshots & Restore</h2>
+        <ul className="divide-y divide-console-line font-mono text-xs">
           {detail.snapshots.map((s) => (
             <li key={s.id} className="space-y-1.5 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className={s.status === 'completed' ? 'text-emerald-400' : 'text-red-400'}>{s.status}</span>
-                  <span className="ml-2 text-gray-400">{s.triggerSource} · {new Date(s.createdAt).toLocaleString()}</span>
+                  <span className={s.status === 'completed' ? 'text-emerald' : 'text-danger'}>{s.status}</span>
+                  <span className="ml-2 text-console-muted">{s.triggerSource} · {new Date(s.createdAt).toLocaleString()}</span>
                 </div>
                 {s.status === 'completed' && s.bundleObjectKey && (
                   <button
@@ -607,17 +607,17 @@ export default function AdminProjectEditorPage() {
                         setError(err instanceof Error ? err.message : 'Download failed');
                       }
                     }}
-                    className="rounded border border-[#232834] bg-[#171b23] px-3 py-1 text-gray-200 hover:border-emerald-500/50"
+                    className="rounded border border-console-line bg-console-elevated px-3 py-1 text-console-text hover:border-emerald/50"
                   >
                     Download Bundle
                   </button>
                 )}
               </div>
-              <div className="text-gray-500">
+              <div className="text-console-dim">
                 {Object.entries(s.branchRefs).map(([b, sha]) => `${b}@${sha.slice(0, 8)}`).join(', ')}
               </div>
               {s.status === 'completed' && (
-                <div className="rounded bg-[#090b0e] px-2.5 py-1.5 text-[11px] text-gray-400">
+                <div className="rounded bg-console-input px-2.5 py-1.5 text-[11px] text-console-muted">
                   Restore opens a short guide with the verified download link and three Git commands.
                 </div>
               )}

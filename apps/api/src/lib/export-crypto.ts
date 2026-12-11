@@ -13,7 +13,7 @@ import { Decrypter, Encrypter, generateIdentity, identityToRecipient } from 'age
  * environment.
  */
 
-export interface AgeKeyPair {
+interface AgeKeyPair {
   identity: string;
   recipient: string;
 }

@@ -34,7 +34,7 @@ identity:  AGE-SECRET-KEY-1...
 - Copy the **recipient** (`age1...`). It goes into `AGE_RECIPIENT`.
 
 If you lose the identity, old encrypted exports cannot be opened. The normal
-snapshots in Neon and object storage are not affected.
+snapshots in your database and object storage are not affected.
 
 ---
 

@@ -5,13 +5,13 @@ export const CHALLENGE_COOKIE_NAME = 'webauthn_challenge';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 export const CHALLENGE_TTL_SECONDS = 60 * 5; // 5 minutes
 
-export interface SessionPayload {
+interface SessionPayload {
   sub: 'owner';
   iat: number;
   exp: number;
 }
 
-export interface ChallengePayload {
+interface ChallengePayload {
   challenge: string;
   exp: number;
 }

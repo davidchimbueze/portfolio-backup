@@ -5,9 +5,9 @@ export const NORMALIZE_MAX_EDGE = 1600;
 /** Files at or below this size are left untouched when they are already in bounds. */
 export const NORMALIZE_SKIP_BYTES = 400 * 1024;
 /** WebP quality for normalized images. */
-export const NORMALIZE_QUALITY = 82;
+const NORMALIZE_QUALITY = 82;
 
-export interface NormalizeResult {
+interface NormalizeResult {
   buffer: Buffer;
   contentType: string;
   changed: boolean;

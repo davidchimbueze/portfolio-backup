@@ -210,6 +210,8 @@ export async function buildPublicManifest(db: Database, storage: StorageClient):
     summary: post.summary,
     contentMd: post.contentMd,
     tags: post.tags,
+    kind: (post.kind as PublicPostDTO['kind']) ?? 'note',
+    noticeEnabled: post.noticeEnabled,
     publishedAt: (post.publishedAt ?? post.createdAt).toISOString(),
     updatedAt: post.updatedAt.toISOString(),
   }));

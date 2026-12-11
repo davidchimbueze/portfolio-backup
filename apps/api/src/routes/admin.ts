@@ -9,6 +9,7 @@ import {
   createProjectMetricSchema,
   createProjectSchema,
   createProjectSectionSchema,
+  filterUnimportedRepos,
   MAX_MEDIA_SIZE_BYTES,
   MAX_SITE_IMAGE_SIZE_BYTES,
   MAX_SITE_RESUME_SIZE_BYTES,
@@ -32,6 +33,7 @@ import {
   type BackupSnapshotDTO,
   type MediaAssetDTO,
   type MediaRole,
+  type PostKind,
   type ProjectMetricDTO,
   type ProjectSectionDTO,
   type ProjectSource,
@@ -149,6 +151,8 @@ function mapPost(row: typeof posts.$inferSelect): AdminPostDTO {
     summary: row.summary,
     contentMd: row.contentMd,
     tags: row.tags,
+    kind: (row.kind as PostKind) ?? 'note',
+    noticeEnabled: row.noticeEnabled,
     published: row.published,
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
@@ -229,6 +233,26 @@ export async function registerAdminRoutes(
   }
 
   app.get('/api/admin/github/repos', async (_request, reply) => {
+    const withAvailableRepos = async (
+      installationId: number,
+      repos: Awaited<ReturnType<typeof github.listInstallationRepos>>
+    ) => {
+      const projectRows = await db
+        .select({ githubRepoId: projects.githubRepoId })
+        .from(projects);
+      const available = filterUnimportedRepos(
+        repos,
+        projectRows.map((row) => row.githubRepoId)
+      );
+      return {
+        installationId,
+        repos: available,
+        availableCount: available.length,
+        connectedCount: repos.length - available.length,
+        totalCount: repos.length,
+      };
+    };
+
     try {
       const [owner] = await db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
       let installationId = owner?.githubInstallationId ?? null;
@@ -248,7 +272,7 @@ export async function registerAdminRoutes(
       }
       try {
         const repos = await github.listInstallationRepos(installationId);
-        return { installationId, repos };
+        return await withAvailableRepos(installationId, repos);
       } catch (err) {
         if (err instanceof Error && err.message.includes('404')) {
           const freshId = await github.discoverInstallationId();
@@ -258,7 +282,7 @@ export async function registerAdminRoutes(
               .set({ githubInstallationId: freshId, updatedAt: new Date() })
               .where(eq(ownerAuth.id, 1));
             const repos = await github.listInstallationRepos(freshId);
-            return { installationId: freshId, repos };
+            return await withAvailableRepos(freshId, repos);
           }
         }
         throw err;

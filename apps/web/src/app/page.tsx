@@ -29,7 +29,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   const manifest = await fetchPublicManifest();
-  const { site, projects, posts } = manifest;
+  const { site, projects, posts: allPosts } = manifest;
+  const posts = allPosts.filter((post) => post.kind !== 'notice');
 
   const featured = projects.find((p) => p.featured) ?? projects[0] ?? null;
   const remainder = projects.filter((p) => p.id !== featured?.id).slice(0, 3);

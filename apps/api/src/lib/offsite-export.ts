@@ -8,7 +8,7 @@ import { encryptContents, encryptFileToFile, sha256File } from './export-crypto.
 import { listBundleTags, verifySnapshotBundle } from './restore.js';
 import type { StorageClient } from './s3.js';
 
-export interface ExportRow {
+interface ExportRow {
   projectId: string;
   createdAt: Date;
 }
@@ -89,7 +89,7 @@ export interface ExportCatalog {
   failures: ExportFailure[];
 }
 
-export interface ExportResult {
+interface ExportResult {
   folderName: string;
   workRoot: string;
   outputDir: string;
@@ -98,7 +98,7 @@ export interface ExportResult {
   ok: boolean;
 }
 
-export interface RunExportOptions {
+interface RunExportOptions {
   latestPerRepo?: number;
   projectRef?: string;
   now?: Date;

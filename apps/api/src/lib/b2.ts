@@ -24,7 +24,7 @@ export interface B2Config {
   appKey: string;
 }
 
-export const B2_ENV_KEYS = ['B2_ENDPOINT', 'B2_REGION', 'B2_BUCKET', 'B2_KEY_ID', 'B2_APP_KEY'] as const;
+const B2_ENV_KEYS = ['B2_ENDPOINT', 'B2_REGION', 'B2_BUCKET', 'B2_KEY_ID', 'B2_APP_KEY'] as const;
 
 function value(env: NodeJS.ProcessEnv, key: string): string {
   return (env[key] ?? '').trim();

@@ -40,6 +40,8 @@ function normalizePost(raw: Partial<PublicPostDTO>): PublicPostDTO {
     summary: raw.summary ?? '',
     contentMd: raw.contentMd ?? '',
     tags: Array.isArray(raw.tags) ? raw.tags : [],
+    kind: raw.kind === 'notice' ? 'notice' : 'note',
+    noticeEnabled: Boolean(raw.noticeEnabled),
     publishedAt: raw.publishedAt ?? new Date(0).toISOString(),
     updatedAt: raw.updatedAt ?? new Date(0).toISOString(),
   };

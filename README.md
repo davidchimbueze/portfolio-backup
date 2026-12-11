@@ -1,117 +1,149 @@
-# Personal Portfolio & Project Backup System
+# Portfolio & Project Backup
 
-Single-user personal portfolio website paired with an automated GitHub repository and media backup system.
+A single-owner portfolio website paired with an automated GitHub backup system. Publish case studies, notes, and project media from one admin console — and keep a restorable copy of every repository you care about.
+
+Built to be **self-hosted, reused, and extended**. Your identity and content live in the database, secrets live in the environment, and the application code stays generic.
+
+[Apache-2.0](LICENSE) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+![Portfolio home page with demo content](docs/assets/home.png)
+
+> Demo data from `seed:demo`. Replace the persona, portrait, and projects in the admin console.
+
+## What it does
+
+- **Public portfolio** — home page, project case studies, writing/notes index, RSS, sitemap, and a contact overlay, all rendered from a CDN-cached JSON manifest.
+- **Admin console** — passkey login, project import from GitHub, rich case-study editor, media library, snapshot history, and site settings.
+- **GitHub backup engine** — tracks selected repositories and branches, creates deduplicated `git bundle` snapshots, verifies them, and stores them in private object storage.
+- **Disaster recovery** — restore a snapshot directly, run a restore drill, or open an encrypted monthly offsite export from Backblaze B2.
+- **Optional site notices** — publish a dismissible announcement popup from the Writing screen.
 
 ## Architecture
-- **`apps/web`**: Next.js App Router (Vercel) serving the public portfolio from a CDN-cached `public-projects.json` manifest and a `/admin` dashboard via a same-origin BFF proxy (`/api/proxy/*`).
-- **`apps/api`**: Dockerized Fastify + TypeScript API & sequential `git` sync worker (Fly.io, Koyeb, Render, or VPS).
-- **PostgreSQL**: Stores WebAuthn passkey credentials, `site_settings`, project metadata, `backup_snapshots`, and `media_assets`.
-- **S3-Compatible Object Storage (Cloudflare R2 / Backblaze B2)**: Stores `public-media/`, `private-media/`, and `private-backups/*/repo.bundle`.
 
-## Setup
-1. Copy `.env.example` and configure environment variables for `apps/api` and `apps/web`.
-2. Run database migrations:
-   ```bash
-   npm run db:migrate --workspace=apps/api
-   ```
-3. Install your private **GitHub App** (read-only `Contents` and `Metadata` permissions) on your GitHub account, pointing its webhook URL to `https://<api-host>/api/webhooks/github`.
-4. Navigate to `/admin/login` on `apps/web` and register your **Device Passkey** using `BOOTSTRAP_SETUP_TOKEN`.
+```mermaid
+flowchart LR
+  subgraph Browser
+    Public[Public site]
+    Admin[Admin console]
+  end
 
-## Passkey Reset (Last-Resort CLI)
-If you lose your registered passkey device or synced vault, run on the backend host:
-```bash
-npm run auth:reset-passkey --workspace=apps/api
+  subgraph Web["apps/web · Next.js"]
+    RSC[Server components]
+    Proxy["/api/proxy/* BFF"]
+    Rev["/api/revalidate"]
+  end
+
+  subgraph API["apps/api · Fastify + worker"]
+    Routes[HTTP API]
+    Sync[git sync worker]
+    Poller[repo poller]
+    Export[offsite export scheduler]
+  end
+
+  DB[(PostgreSQL)]
+  S3[(S3-compatible storage)]
+  GH[GitHub App]
+  B2[(Backblaze B2)]
+
+  Public --> RSC
+  Admin --> Proxy --> Routes
+  RSC -->|manifest| S3
+  Routes --> DB
+  Sync --> DB
+  Sync --> S3
+  Sync --> GH
+  Poller --> GH
+  Export --> S3
+  Export --> B2
+  Rev --> Web
 ```
-Then re-register a new passkey at `/admin/login` using `BOOTSTRAP_SETUP_TOKEN`.
 
-## Owner API Token (Automation)
-Browser sessions use the WebAuthn passkey cookie. Non-browser automation clients
-(CI jobs, scripts, local tooling) authenticate with a dedicated Owner API Token:
-
-1. Generate a token and its SHA-256 hash:
-   ```bash
-   npm run auth:create-token --workspace=apps/api
-   ```
-2. Set `ADMIN_API_TOKEN_HASH` in the API environment (Render dashboard or local
-   `.env`) and redeploy the API. The API never stores the plaintext token.
-3. Give the plaintext token printed in step 1 to the automation client and have it
-   send `Authorization: Bearer <token>` on protected `/api/admin/*` requests.
-
-Requests then use `Authorization: Bearer <token>` on any protected
-`/api/admin/*` route. Rotating the token means generating a new pair and
-updating both environments; the old token stops working after the API redeploy.
-
-For local runs, `npm run dev:env --workspace=apps/api` loads the repository
-root `.env` (the plain `dev` script expects variables to come from your shell).
-Set `DISABLE_BACKGROUND_JOBS=true` in that `.env` when you want a read-only API
-instance that does not run startup snapshot recovery or the background poller.
-
-## Monthly Encrypted Offsite Export (Backblaze B2)
-
-Neon hosts the database only; it cannot run jobs. The export therefore runs
-inside the API container (Fly.io, Render, Koyeb or a VPS) on a cron schedule,
-reads snapshots from object storage, encrypts them in that container's temporary
-space, and uploads them to a private Backblaze B2 bucket over the S3-compatible
-API. No external sync tool, no OAuth token, no laptop and no persistent disk are
-involved.
-
-Layout of each monthly folder (`2026-12/`):
-
-| File | Contents |
+| Layer | Responsibility |
 | --- | --- |
-| `01.bundle.age` | Newest completed snapshot of one repository, encrypted |
-| `catalog.json.age` | Encrypted index: repository, branch heads, tags, checksum, size |
-| `SHA256SUMS` | Checksums of the encrypted files |
-| `RESTORE.txt` | Restore steps, with no repository names in plain text |
+| `apps/web` | Next.js App Router public site + admin UI, same-origin BFF proxy, cache revalidation |
+| `apps/api` | Fastify API, WebAuthn auth, sync worker, scheduler, restore and export CLIs |
+| `packages/shared` | Zod schemas, DTOs, manifest types, pure helpers used by both apps |
+| PostgreSQL | Owner credential, site settings, projects, posts, media metadata, snapshots |
+| Object storage | Public media + manifest, private media, and private repository bundles |
+| Backblaze B2 | Encrypted monthly offsite export (optional but recommended) |
 
-Bundle file names are intentionally neutral so a bucket listing does not reveal
-private repository names. The last six monthly folders are kept; older ones are
-purged after a successful upload.
+## Repository layout
 
-### One-time setup
-
-1. Create the age key pair and **store the identity offline**:
-   ```bash
-   npm run restore:keygen --workspace=apps/api
-   ```
-2. Create a private Backblaze B2 bucket and an application key limited to that
-   bucket. The full walkthrough is in
-   [`docs/backblaze-b2-setup.md`](docs/backblaze-b2-setup.md).
-3. Set the export variables on the API host:
-   ```
-   AGE_RECIPIENT=age1...
-   B2_ENDPOINT=https://s3.us-west-004.backblazeb2.com
-   B2_REGION=us-west-004
-   B2_BUCKET=portfolio-offsite
-   B2_KEY_ID=<application key id>
-   B2_APP_KEY=<application key>
-   EXPORT_ENABLED=true
-   EXPORT_CRON=0 3 1 * *        # 03:00 on the 1st; folder = previous month
-   EXPORT_KEEP_MONTHS=6
-   EXPORT_LATEST=1              # newest snapshot per repository
-   # EXPORT_TIMEZONE=Europe/Berlin
-   ```
-4. Run it once by hand to prove the credentials work:
-   ```bash
-   npm run restore:export --workspace=apps/api
-   ```
-   The command prints the uploaded keys and the pruned folders.
-
-No image rebuild is needed for an extra binary; the B2 client uses the AWS SDK
-that the API already ships with.
-
-### Restore from an encrypted export
-
-```bash
-# List the snapshots (decrypts the catalog)
-npm run restore:open --workspace=apps/api -- \
-  --catalog catalog.json.age --identity <identity-file>
-
-# Restore one bundle; output defaults to ./restored/<slug>
-npm run restore:open --workspace=apps/api -- \
-  --catalog catalog.json.age --identity <identity-file> \
-  --file 01.bundle.age --to ./restored/portfolio
+```
+apps/
+  web/        Next.js public site and admin console
+  api/        Fastify API, worker, migrations and CLIs
+packages/
+  shared/     Shared types, schemas and pure helpers
+docs/         Documentation (start at docs/README.md)
+spec/         TLA+ models and the model-checking runner
 ```
 
-The command verifies the bundle, clones all branches and tags, removes
-`origin`, and prints the three push commands for a new Git host.
+## Quickstart
+
+Requirements: Node.js 20+, npm 10+, PostgreSQL 15+, and an S3-compatible bucket. Git is required by the API container for snapshots.
+
+```bash
+# 1. Install
+npm install
+
+# 2. Configure
+cp .env.example .env        # fill in database, storage, GitHub App and secrets
+
+# 3. Migrate
+npm run db:migrate --workspace=apps/api
+
+# 4. Run (two terminals)
+npm run dev:env --workspace=apps/api   # http://localhost:4000
+npm run dev --workspace=apps/web       # http://localhost:3000
+
+# 5. Create the owner passkey
+#    Open http://localhost:3000/admin/login and use BOOTSTRAP_SETUP_TOKEN
+```
+
+Want demo content? Import one of your public repositories in the console, then run:
+
+```bash
+npm run seed:demo --workspace=apps/api
+```
+
+The seed only touches projects that are already public and fills them with placeholder copy. It never makes a private repository public.
+
+See [docs/getting-started/quickstart.md](docs/getting-started/quickstart.md) for the full walkthrough, including the GitHub App and object-storage setup.
+
+## Choose your path
+
+| You want to… | Start here |
+| --- | --- |
+| Understand the product in plain English | [What it does](docs/non-technical/what-it-does.md) |
+| Run it locally | [Quickstart](docs/getting-started/quickstart.md) |
+| Deploy it | [Deployment overview](docs/deployment/overview.md) |
+| Operate and recover a live instance | [Runbook](docs/operations/runbook.md) · [Disaster recovery](docs/operations/disaster-recovery.md) |
+| Reuse it for your own portfolio | [Make it yours](docs/reuse/make-it-yours.md) |
+| Extend or contribute | [Extending](docs/reuse/extending.md) · [Contributing](CONTRIBUTING.md) |
+| Look up an endpoint, command or variable | [Reference](docs/reference/api.md) |
+
+## Deploy in broad strokes
+
+1. **Database** — create a managed PostgreSQL instance and run migrations.
+2. **Storage** — create one public bucket and one private bucket on an S3-compatible provider.
+3. **API** — build `apps/api/Dockerfile` and deploy it to Fly.io, Render, Koyeb, or a VPS.
+4. **Web** — deploy `apps/web` to Vercel or any Node host.
+5. **GitHub App** — install it with read-only `Contents` and `Metadata` permissions and point its webhook at the API.
+6. **Offsite export** — create an age key pair and a private B2 bucket, then enable the scheduler.
+
+Details: [deployment/overview.md](docs/deployment/overview.md).
+
+## Security model
+
+- Authentication is **passkey-only** (WebAuthn). There is no password and no owner email stored for login.
+- The owner API token is stored as a SHA-256 hash; the plaintext is shown once.
+- Private media and repository bundles never enter the public bucket.
+- Monthly exports are encrypted with `age` before they leave the API container.
+- Backups are verified before upload and can be tested with a restore drill.
+
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

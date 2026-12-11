@@ -51,7 +51,7 @@ function Chart({ rng }: { rng: () => number }) {
   return (
     <g fill="none">
       <path
-        d={path(600, 250, 34, 0.2, 90)}
+        d={path(250, 34, 0.2, 90)}
         fill="#C13822"
         fillOpacity="0.08"
         stroke="none"
@@ -60,13 +60,13 @@ function Chart({ rng }: { rng: () => number }) {
       {series.map((s, i) => (
         <path
           key={i}
-          d={path(600, s.base, s.amp, s.phase + rng() * 0.4, 260)}
+          d={path(s.base, s.amp, s.phase + rng() * 0.4, 260)}
           stroke={s.color}
           strokeWidth={s.width}
         />
       ))}
       <path
-        d={path(600, 205, 46, 2.4, 140)}
+        d={path(205, 46, 2.4, 140)}
         stroke="#C13822"
         strokeWidth="1.4"
         strokeDasharray="3 5"
@@ -182,7 +182,7 @@ function Grid({ rng }: { rng: () => number }) {
   );
 }
 
-function path(width: number, base: number, amp: number, phase: number, length: number): string {
+function path(base: number, amp: number, phase: number, length: number): string {
   const points: string[] = [];
   for (let x = 0; x <= length; x += 6) {
     const y =

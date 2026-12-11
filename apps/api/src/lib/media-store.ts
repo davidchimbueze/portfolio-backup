@@ -1,7 +1,7 @@
 import { NORMALIZE_SKIP_BYTES, normalizeImageBuffer } from './image-normalize.js';
 import type { StorageClient } from './s3.js';
 
-export interface NormalizedObject {
+interface NormalizedObject {
   bytesBefore: number;
   bytes: number;
   contentType: string;

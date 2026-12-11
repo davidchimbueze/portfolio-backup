@@ -159,6 +159,10 @@ export const posts = pgTable(
     summary: text('summary').notNull().default(''),
     contentMd: text('content_md').notNull().default(''),
     tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+    /** 'note' for regular writing, 'notice' for site announcements. */
+    kind: text('kind').notNull().default('note'),
+    /** Only enabled notices surface as the public site popup. */
+    noticeEnabled: boolean('notice_enabled').notNull().default(false),
     published: boolean('published').notNull().default(false),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

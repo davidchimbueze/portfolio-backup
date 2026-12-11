@@ -14,7 +14,7 @@ import {
 import { foldersToPrune, runOffsiteExport } from '../lib/offsite-export.js';
 import type { StorageClient } from '../lib/s3.js';
 
-export interface ExportScheduleConfig {
+interface ExportScheduleConfig {
   recipient: string;
   b2: B2Config;
   cronExpression: string;

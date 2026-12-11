@@ -43,7 +43,13 @@ export const updateSiteSettingsSchema = z.object({
   timezone: z.string().max(80).optional(),
   availabilityStatus: z.enum(['open', 'limited', 'unavailable']).optional(),
   availabilityNote: z.string().max(200).optional(),
-  emailPublic: z.string().max(160).optional(),
+  emailPublic: z
+    .string()
+    .max(160)
+    .refine((value) => value === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), {
+      message: 'Enter a valid email address',
+    })
+    .optional(),
   bookingUrl: z.string().max(300).optional(),
   skills: z.array(z.string().min(1).max(60)).max(50),
   contactLinks: z.array(contactLinkSchema).max(20),
@@ -155,12 +161,16 @@ export const updateProjectSchema = z.object({
   metrics: z.array(projectMetricInputSchema).max(20).optional(),
 });
 
+export const postKindSchema = z.enum(['note', 'notice']);
+
 export const createPostSchema = z.object({
   slug: slugSchema,
   title: z.string().min(1).max(180),
   summary: z.string().max(500).default(''),
   contentMd: z.string().max(100_000).default(''),
   tags: z.array(z.string().min(1).max(40)).max(15).default([]),
+  kind: postKindSchema.default('note'),
+  noticeEnabled: z.boolean().default(false),
   published: z.boolean().default(false),
 });
 

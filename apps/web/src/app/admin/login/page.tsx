@@ -68,35 +68,35 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <main id="main-content" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-12">
-      <div className="rounded-lg border border-[#232834] bg-[#11141a] p-6">
-        <p className="font-mono text-xs text-emerald-400">~/admin/login</p>
-        <h1 className="mt-1 text-xl font-bold text-gray-50">Owner Management Sign-In</h1>
-        <p className="mt-1 text-sm text-gray-400">
+    <main id="main-content" className="mx-auto flex min-h-screen max-w-md flex-col justify-center bg-console-bg px-4 py-12 text-console-text">
+      <div className="rounded-lg border border-console-line bg-console p-6">
+        <p className="font-mono text-xs text-emerald">~/admin/login</p>
+        <h1 className="mt-1 text-xl font-bold text-console-text">Owner Management Sign-In</h1>
+        <p className="mt-1 text-sm text-console-muted">
           Authenticate with your registered Device Passkey.
         </p>
 
         {error && (
-          <div role="alert" className="mt-4 rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
+          <div role="alert" className="mt-4 rounded border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
             {error}
           </div>
         )}
 
         {initialized === null ? (
-          <p className="mt-6 font-mono text-xs text-gray-500">Checking passkey status…</p>
+          <p className="mt-6 font-mono text-xs text-console-dim">Checking passkey status…</p>
         ) : initialized ? (
           <button
             type="button"
             disabled={busy}
             onClick={handleLogin}
-            className="mt-6 min-h-[44px] w-full rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-50"
+            className="mt-6 min-h-[44px] w-full rounded-md bg-emerald px-4 py-2 text-sm font-semibold text-console-bg hover:bg-emerald disabled:opacity-50"
           >
             {busy ? 'Authenticating…' : 'Sign in with Passkey'}
           </button>
         ) : (
           <form onSubmit={handleRegister} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="setup-token" className="block font-mono text-xs text-gray-300">
+              <label htmlFor="setup-token" className="block font-mono text-xs text-console-muted">
                 Bootstrap Setup Token
               </label>
               <input
@@ -105,14 +105,14 @@ export default function AdminLoginPage() {
                 required
                 value={setupToken}
                 onChange={(e) => setSetupToken(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100"
+                className="mt-1 w-full rounded-md border border-console-line bg-console-input px-3 py-2 text-sm text-console-text"
                 placeholder="Enter BOOTSTRAP_SETUP_TOKEN"
               />
             </div>
             <button
               type="submit"
               disabled={busy}
-              className="min-h-[44px] w-full rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-50"
+              className="min-h-[44px] w-full rounded-md bg-emerald px-4 py-2 text-sm font-semibold text-console-bg hover:bg-emerald disabled:opacity-50"
             >
               {busy ? 'Registering…' : 'Register Device Passkey'}
             </button>

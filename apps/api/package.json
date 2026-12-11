@@ -21,7 +21,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "auth:reset-passkey": "tsx src/cli/reset-passkey.ts",
     "auth:create-token": "tsx src/cli/create-api-token.ts",
-    "seed:mock": "tsx src/cli/seed-mock.ts"
+    "seed:demo": "tsx src/cli/seed-demo.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.705.0",

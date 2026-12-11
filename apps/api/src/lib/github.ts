@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
 import type { GitHubRepoDTO } from '@portfolio/shared';
 
-export interface GitHubAppConfig {
+interface GitHubAppConfig {
   appId: string;
   privateKey: string;
 }
 
-export function loadGitHubAppConfigFromEnv(): GitHubAppConfig {
+function loadGitHubAppConfigFromEnv(): GitHubAppConfig {
   const rawKey = (process.env.GITHUB_APP_PRIVATE_KEY ?? '')
     .trim()
     .replace(/^["']|["']$/g, '')
@@ -18,7 +18,7 @@ export function loadGitHubAppConfigFromEnv(): GitHubAppConfig {
 }
 
 /** Creates an RS256 JWT for GitHub App authentication (10-minute lifetime). */
-export function createGitHubAppJwt(appId: string, privateKeyPem: string): string {
+function createGitHubAppJwt(appId: string, privateKeyPem: string): string {
   if (!appId || !privateKeyPem) {
     throw new Error('GITHUB_APP_ID or GITHUB_APP_PRIVATE_KEY is missing');
   }
@@ -36,7 +36,7 @@ export function createGitHubAppJwt(appId: string, privateKeyPem: string): string
   return `${unsigned}.${signature}`;
 }
 
-export interface BranchHeadInfo {
+interface BranchHeadInfo {
   branches: string[];
   defaultBranch: string;
   heads: Record<string, string>;

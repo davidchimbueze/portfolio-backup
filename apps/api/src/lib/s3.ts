@@ -14,7 +14,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { PublicSiteManifestDTO } from '@portfolio/shared';
 
-export interface S3Config {
+interface S3Config {
   endpoint: string;
   region: string;
   privateBucket: string;
@@ -24,7 +24,7 @@ export interface S3Config {
   publicMediaBaseUrl: string;
 }
 
-export function loadS3ConfigFromEnv(): S3Config {
+function loadS3ConfigFromEnv(): S3Config {
   const endpoint = (
     process.env.AWS_ENDPOINT_URL_S3 ??
     process.env.S3_ENDPOINT ??

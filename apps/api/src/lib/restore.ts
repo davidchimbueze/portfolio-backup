@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 const GIT_TIMEOUT_MS = 5 * 60 * 1000;
 
-export interface RestoreResult {
+interface RestoreResult {
   ok: boolean;
   verified: boolean;
   expected: Record<string, string>;
@@ -27,7 +27,7 @@ async function git(args: string[], cwd?: string): Promise<string> {
 }
 
 /** Reads the refs a bundle advertises, without extracting any objects. */
-export async function listBundleHeads(bundlePath: string): Promise<Record<string, string>> {
+async function listBundleHeads(bundlePath: string): Promise<Record<string, string>> {
   const stdout = await git(['bundle', 'list-heads', bundlePath]);
   const heads: Record<string, string> = {};
   for (const line of stdout.split(/\r?\n/)) {
@@ -44,15 +44,6 @@ export async function listBundleTags(bundlePath: string): Promise<string[]> {
     .filter((ref) => ref.startsWith('refs/tags/'))
     .map((ref) => ref.slice('refs/tags/'.length))
     .sort();
-}
-
-export function branchHeads(refs: Record<string, string>): Record<string, string> {
-  const heads: Record<string, string> = {};
-  for (const [ref, sha] of Object.entries(refs)) {
-    const branch = ref.startsWith('refs/heads/') ? ref.slice('refs/heads/'.length) : ref;
-    heads[branch] = sha;
-  }
-  return heads;
 }
 
 /**
@@ -119,7 +110,7 @@ export async function verifySnapshotBundle(
   return result;
 }
 
-export interface RestoredClone {
+interface RestoredClone {
   directory: string;
   branches: string[];
   tags: string[];

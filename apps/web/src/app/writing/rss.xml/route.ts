@@ -23,8 +23,9 @@ function absoluteUrl(baseUrl: string, path: string): string {
  */
 export async function GET(): Promise<Response> {
   const baseUrl = (process.env.RP_ORIGIN ?? 'http://localhost:3000').replace(/\/$/, '');
-  const { site, posts } = await fetchPublicManifest();
+  const { site, posts: allPosts } = await fetchPublicManifest();
 
+  const posts = allPosts.filter((post) => post.kind !== 'notice');
   const sorted = [...posts].sort(
     (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
   );

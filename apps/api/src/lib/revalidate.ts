@@ -1,4 +1,4 @@
-export interface RevalidateTargets {
+interface RevalidateTargets {
   slugs?: string[];
   paths?: string[];
   tags?: string[];

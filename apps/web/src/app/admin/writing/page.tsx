@@ -1,17 +1,43 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { AdminPostDTO } from '@portfolio/shared';
+import type { AdminPostDTO, PostKind } from '@portfolio/shared';
 import { apiProxyFetch } from '@/lib/api';
+
+interface FormState {
+  title: string;
+  slug: string;
+  summary: string;
+  contentMd: string;
+  tagsText: string;
+  kind: PostKind;
+  noticeEnabled: boolean;
+  published: boolean;
+}
+
+const EMPTY_FORM: FormState = {
+  title: '',
+  slug: '',
+  summary: '',
+  contentMd: '',
+  tagsText: '',
+  kind: 'note',
+  noticeEnabled: false,
+  published: false,
+};
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
 
 export default function AdminWritingPage() {
   const [posts, setPosts] = useState<AdminPostDTO[]>([]);
-  const [title, setTitle] = useState('');
-  const [slug, setSlug] = useState('');
-  const [summary, setSummary] = useState('');
-  const [contentMd, setContentMd] = useState('');
-  const [tagsText, setTagsText] = useState('');
-  const [published, setPublished] = useState(false);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadPosts = useCallback(async () => {
@@ -27,83 +53,260 @@ export default function AdminWritingPage() {
     void loadPosts();
   }, [loadPosts]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    setForm((current) => ({ ...current, [key]: value }));
+
+  const resetForm = () => {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+  };
+
+  const startEdit = (post: AdminPostDTO) => {
+    setEditingId(post.id);
+    setForm({
+      title: post.title,
+      slug: post.slug,
+      summary: post.summary,
+      contentMd: post.contentMd,
+      tagsText: post.tags.join(', '),
+      kind: post.kind,
+      noticeEnabled: post.noticeEnabled,
+      published: post.published,
+    });
+    setError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setBusy(true);
     try {
-      await apiProxyFetch('admin/posts', {
-        method: 'POST',
-        body: JSON.stringify({
-          title,
-          slug: slug || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-          summary,
-          contentMd,
-          tags: tagsText.split(',').map((s) => s.trim()).filter(Boolean),
-          published,
-        }),
-      });
-      setTitle('');
-      setSlug('');
-      setSummary('');
-      setContentMd('');
-      setTagsText('');
-      setPublished(false);
+      const payload = {
+        title: form.title,
+        slug: form.slug || slugify(form.title),
+        summary: form.summary,
+        contentMd: form.contentMd,
+        tags: form.tagsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        kind: form.kind,
+        noticeEnabled: form.kind === 'notice' ? form.noticeEnabled : false,
+        published: form.published,
+      };
+
+      if (editingId) {
+        await apiProxyFetch(`admin/posts/${editingId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiProxyFetch('admin/posts', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      }
+
+      resetForm();
       await loadPosts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create post');
+      setError(err instanceof Error ? err.message : 'Failed to save post');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const patchPost = async (post: AdminPostDTO, body: Partial<AdminPostDTO>) => {
+    setError(null);
+    try {
+      await apiProxyFetch(`admin/posts/${post.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      });
+      await loadPosts();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update post');
+    }
+  };
+
+  const deletePost = async (post: AdminPostDTO) => {
+    if (!confirm(`Delete “${post.title}”? This cannot be undone.`)) return;
+    try {
+      await apiProxyFetch(`admin/posts/${post.id}`, { method: 'DELETE' });
+      if (editingId === post.id) resetForm();
+      await loadPosts();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete post');
     }
   };
 
   return (
     <main id="main-content" className="mx-auto max-w-4xl space-y-8">
-      <header className="border-b border-[#232834] pb-4">
-        <h1 className="text-2xl font-bold text-gray-50">Writing / Blog</h1>
-        <p className="mt-1 font-mono text-xs text-gray-400">Publish engineering notes to /writing</p>
+      <header className="border-b border-console-line pb-4">
+        <h1 className="font-display text-[2rem] leading-none text-console-text">Writing</h1>
+        <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-console-dim">
+          Publish notes to /writing · promote a notice as the site popup
+        </p>
       </header>
 
-      {error && <div role="alert" className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
-
-      <form onSubmit={handleCreate} className="space-y-4 rounded-lg border border-[#232834] bg-[#11141a] p-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Article title" className="rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
-          <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="slug-url (auto if blank)" className="rounded border border-[#232834] bg-[#090b0e] px-3 py-2 font-mono text-xs text-gray-100" />
+      {error && (
+        <div role="alert" className="border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+          {error}
         </div>
-        <input value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="One-line summary" className="w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
-        <input value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder="Tags (comma-separated)" className="w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100" />
-        <textarea rows={8} value={contentMd} onChange={(e) => setContentMd(e.target.value)} placeholder="Markdown content..." className="w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 font-mono text-xs text-gray-200" />
-        <div className="flex items-center justify-between">
-          <label className="inline-flex items-center gap-2 font-mono text-xs text-gray-300">
-            <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="accent-emerald-500" />
-            Publish immediately
-          </label>
-          <button type="submit" className="min-h-[40px] rounded bg-emerald-500 px-4 py-2 font-mono text-xs font-semibold text-black hover:bg-emerald-400">
-            Create Post
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-4 border border-console-line bg-console p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Writing entry type"
+            className="inline-flex border border-console-line"
+          >
+            {(['note', 'notice'] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={form.kind === kind}
+                onClick={() => update('kind', kind)}
+                className={`min-h-[36px] px-4 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors ${
+                  form.kind === kind
+                    ? 'bg-emerald text-console-bg'
+                    : 'text-console-muted hover:text-console-text'
+                }`}
+              >
+                {kind === 'note' ? 'Note' : 'Notice'}
+              </button>
+            ))}
+          </div>
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="font-mono text-[10px] uppercase tracking-[0.12em] text-console-muted hover:text-console-text"
+            >
+              Cancel edit
+            </button>
+          )}
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <input
+            required
+            value={form.title}
+            onChange={(e) => update('title', e.target.value)}
+            placeholder="Article title"
+            className="rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text focus:border-console-focus focus:outline-none"
+          />
+          <input
+            value={form.slug}
+            onChange={(e) => update('slug', e.target.value)}
+            placeholder="slug-url (auto if blank)"
+            className="rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text focus:border-console-focus focus:outline-none"
+          />
+        </div>
+        <input
+          value={form.summary}
+          onChange={(e) => update('summary', e.target.value)}
+          placeholder="One-line summary"
+          className="w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text focus:border-console-focus focus:outline-none"
+        />
+        <input
+          value={form.tagsText}
+          onChange={(e) => update('tagsText', e.target.value)}
+          placeholder="Tags (comma-separated)"
+          className="w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text focus:border-console-focus focus:outline-none"
+        />
+        <textarea
+          rows={8}
+          value={form.contentMd}
+          onChange={(e) => update('contentMd', e.target.value)}
+          placeholder="Markdown content..."
+          className="w-full rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text focus:border-console-focus focus:outline-none"
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-5">
+            <label className="inline-flex items-center gap-2 font-mono text-xs text-console-muted">
+              <input
+                type="checkbox"
+                checked={form.published}
+                onChange={(e) => update('published', e.target.checked)}
+                className="accent-emerald"
+              />
+              Publish immediately
+            </label>
+            {form.kind === 'notice' && (
+              <label className="inline-flex items-center gap-2 font-mono text-xs text-console-muted">
+                <input
+                  type="checkbox"
+                  checked={form.noticeEnabled}
+                  onChange={(e) => update('noticeEnabled', e.target.checked)}
+                  className="accent-emerald"
+                />
+                Show site notice
+              </label>
+            )}
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="min-h-[40px] rounded bg-emerald px-4 py-2 font-mono text-xs font-semibold text-console-bg disabled:opacity-50"
+          >
+            {busy ? 'Saving…' : editingId ? 'Save changes' : 'Create post'}
           </button>
         </div>
       </form>
 
-      <ul className="divide-y divide-[#232834] rounded-lg border border-[#232834] bg-[#11141a]">
+      <ul className="divide-y divide-console-line border border-console-line bg-console">
+        {posts.length === 0 && (
+          <li className="p-4 font-mono text-xs text-console-dim">No writing entries yet.</li>
+        )}
         {posts.map((post) => (
           <li key={post.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
-              <div className="font-medium text-gray-100">{post.title}</div>
-              <div className="font-mono text-xs text-gray-500">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-console-text">{post.title}</span>
+                {post.kind === 'notice' && (
+                  <span className="border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-amber">
+                    Notice
+                  </span>
+                )}
+                {post.kind === 'notice' && post.published && (
+                  <span
+                    className={`font-mono text-[8px] uppercase tracking-[0.1em] ${
+                      post.noticeEnabled ? 'text-emerald' : 'text-console-dim'
+                    }`}
+                  >
+                    {post.noticeEnabled ? 'popup on' : 'popup off'}
+                  </span>
+                )}
+              </div>
+              <div className="font-mono text-xs text-console-dim">
                 /writing/{post.slug} · {post.published ? 'published' : 'draft'}
               </div>
             </div>
-            <div className="flex gap-3 font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
+              {post.kind === 'notice' && post.published && (
+                <button
+                  type="button"
+                  onClick={() => patchPost(post, { noticeEnabled: !post.noticeEnabled })}
+                  className={post.noticeEnabled ? 'text-amber hover:underline' : 'text-emerald hover:underline'}
+                >
+                  {post.noticeEnabled ? 'Disable popup' : 'Enable popup'}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => apiProxyFetch(`admin/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify({ published: !post.published }) }).then(loadPosts)}
-                className="text-emerald-400 hover:underline"
+                onClick={() => patchPost(post, { published: !post.published })}
+                className="text-emerald hover:underline"
               >
                 {post.published ? 'Unpublish' : 'Publish'}
               </button>
-              <button
-                type="button"
-                onClick={() => apiProxyFetch(`admin/posts/${post.id}`, { method: 'DELETE' }).then(loadPosts)}
-                className="text-red-400 hover:underline"
-              >
+              <button type="button" onClick={() => startEdit(post)} className="text-console-muted hover:underline">
+                Edit
+              </button>
+              <button type="button" onClick={() => deletePost(post)} className="text-danger hover:underline">
                 Delete
               </button>
             </div>

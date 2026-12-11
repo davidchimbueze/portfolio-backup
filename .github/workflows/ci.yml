@@ -74,7 +74,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Known highs are tracked in docs/designs/personal_portfolio_and_backup_system.md
-      # and need major-version upgrades (zod 4, drizzle 0.45, next 16). Fail only
+      # Known highs are tracked in the project issue tracker and need
+      # major-version upgrades (zod 4, drizzle 0.45, next 16). Fail only
       # on critical advisories so a new critical cannot slip in unnoticed.
       - run: npm audit --omit=dev --audit-level=critical

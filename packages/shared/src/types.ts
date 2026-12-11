@@ -99,6 +99,8 @@ export interface PublicProjectDTO {
   updatedAt: string;
 }
 
+export type PostKind = 'note' | 'notice';
+
 export interface PublicPostDTO {
   id: string;
   slug: string;
@@ -106,6 +108,8 @@ export interface PublicPostDTO {
   summary: string;
   contentMd: string;
   tags: string[];
+  kind: PostKind;
+  noticeEnabled: boolean;
   publishedAt: string;
   updatedAt: string;
 }
@@ -242,6 +246,8 @@ export interface AdminPostDTO {
   summary: string;
   contentMd: string;
   tags: string[];
+  kind: PostKind;
+  noticeEnabled: boolean;
   published: boolean;
   publishedAt: string | null;
   createdAt: string;

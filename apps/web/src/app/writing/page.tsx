@@ -13,6 +13,8 @@ export const metadata: Metadata = {
 
 export default async function WritingIndexPage() {
   const { site, posts } = await fetchPublicManifest();
+  const notices = posts.filter((post) => post.kind === 'notice');
+  const notes = posts.filter((post) => post.kind !== 'notice');
 
   return (
     <>
@@ -39,7 +41,37 @@ export default async function WritingIndexPage() {
         </section>
 
         <section className="mx-auto max-w-[1280px] px-5 sm:px-10 lg:px-20">
-          {posts.length === 0 ? (
+          {notices.length > 0 && (
+            <div className="mb-10 mt-10 border border-rule bg-surface">
+              <div className="flex items-baseline justify-between gap-4 border-b border-rule px-6 py-3">
+                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-accent">Notices</p>
+                <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
+                  {notices.length} {notices.length === 1 ? 'announcement' : 'announcements'}
+                </p>
+              </div>
+              <ul className="divide-y divide-rule">
+                {notices.map((notice) => (
+                  <li key={notice.id} className="px-6 py-5">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+                      {formatDate(notice.publishedAt)}
+                    </p>
+                    <h2 className="mt-1 font-display text-[1.5rem] leading-tight text-ink">
+                      <Link href={`/writing/${notice.slug}`} className="transition-colors hover:text-accent">
+                        {notice.title}
+                      </Link>
+                    </h2>
+                    {notice.summary && (
+                      <p className="mt-1.5 max-w-[62ch] text-sm leading-relaxed text-secondary">
+                        {notice.summary}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {notes.length === 0 ? (
             <div className="my-16 border border-rule bg-surface p-8">
               <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">0 published</p>
               <p className="mt-3 font-display text-2xl italic text-secondary">
@@ -51,7 +83,7 @@ export default async function WritingIndexPage() {
             </div>
           ) : (
             <ul className="divide-y divide-rule border-b border-rule">
-              {posts.map((post) => (
+              {notes.map((post) => (
                 <li key={post.id}>
                   <article className="grid gap-4 py-8 md:grid-cols-[160px_minmax(0,1fr)] md:gap-10">
                     <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">

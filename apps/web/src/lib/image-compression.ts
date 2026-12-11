@@ -3,7 +3,7 @@ const DEFAULT_QUALITY = 0.9;
 const SKIP_BELOW_BYTES = 400 * 1024;
 const SKIP_PNG_BELOW_BYTES = 2 * 1024 * 1024;
 
-export interface CompressImageOptions {
+interface CompressImageOptions {
   /** Longest edge in pixels. Aspect ratio is always preserved. */
   maxEdge?: number;
   /** WebP/JPEG quality between 0 and 1. */

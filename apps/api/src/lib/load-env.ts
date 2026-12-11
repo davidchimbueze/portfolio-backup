@@ -5,7 +5,7 @@ import path from 'node:path';
  * Finds the nearest `.env` file walking up from `start`.
  * Works for `apps/api` run from its own directory (npm workspace) or the repo root.
  */
-export function findEnvFile(start = process.cwd()): string | null {
+function findEnvFile(start = process.cwd()): string | null {
   let dir = path.resolve(start);
   for (;;) {
     const candidate = path.join(dir, '.env');

@@ -10,6 +10,10 @@ import { projectCompleteness } from '@/lib/completeness';
 export default function AdminDashboardPage() {
   const [projects, setProjects] = useState<AdminProjectDTO[]>([]);
   const [repos, setRepos] = useState<GitHubRepoDTO[]>([]);
+  const [repoCounts, setRepoCounts] = useState({ available: 0, connected: 0, total: 0 });
+  const [repoLoading, setRepoLoading] = useState(true);
+  const [repoError, setRepoError] = useState<string | null>(null);
+  const [repoQuery, setRepoQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<Record<number, 'showcase' | 'backup_only'>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -26,21 +30,41 @@ export default function AdminDashboardPage() {
     }
   }, []);
 
+  const loadRepos = useCallback(async () => {
+    setRepoLoading(true);
+    try {
+      const data = await apiProxyFetch<{
+        repos: GitHubRepoDTO[];
+        availableCount?: number;
+        connectedCount?: number;
+        totalCount?: number;
+      }>('admin/github/repos');
+      setRepos(data.repos);
+      setRepoCounts({
+        available: data.availableCount ?? data.repos.length,
+        connected: data.connectedCount ?? 0,
+        total: data.totalCount ?? data.repos.length,
+      });
+      setRepoError(null);
+    } catch (err) {
+      setRepoError(
+        err instanceof Error ? err.message : 'Failed to fetch GitHub App repositories'
+      );
+    } finally {
+      setRepoLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadData();
-  }, [loadData]);
+    void loadRepos();
+  }, [loadData, loadRepos]);
 
-  const connectedRepoIds = new Set(projects.map((p) => p.githubRepoId));
-
-  const handleLoadRepos = async () => {
-    setError(null);
-    try {
-      const data = await apiProxyFetch<{ repos: GitHubRepoDTO[] }>('admin/github/repos');
-      setRepos(data.repos);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch GitHub App repositories');
-    }
-  };
+  const filteredRepos = useMemo(() => {
+    const needle = repoQuery.trim().toLowerCase();
+    if (!needle) return repos;
+    return repos.filter((repo) => repo.fullName.toLowerCase().includes(needle));
+  }, [repos, repoQuery]);
 
   const toggleRepoSelect = (repoId: number) => {
     setSelectedIds((prev) => {
@@ -77,7 +101,7 @@ export default function AdminDashboardPage() {
       });
       setSelectedIds({});
       setMessage(`Imported ${payload.length} repository(ies) and queued initial backups.`);
-      await loadData();
+      await Promise.all([loadData(), loadRepos()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Bulk import failed');
     } finally {
@@ -148,7 +172,7 @@ export default function AdminDashboardPage() {
     try {
       await apiProxyFetch(`admin/projects/${project.id}`, { method: 'DELETE' });
       setMessage(`Removed ${project.title} and deleted its backups.`);
-      await loadData();
+      await Promise.all([loadData(), loadRepos()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed');
     } finally {
@@ -189,13 +213,12 @@ export default function AdminDashboardPage() {
           >
             Sync all
           </button>
-          <button
-            type="button"
-            onClick={handleLoadRepos}
+          <a
+            href="#importer"
             className="min-h-[38px] rounded-[2px] border border-console-line px-4 py-2 font-mono text-[10px] uppercase tracking-[0.1em] text-console-muted transition-colors hover:border-emerald/50 hover:text-emerald"
           >
             + Import repos
-          </button>
+          </a>
         </div>
       </header>
 
@@ -251,7 +274,7 @@ export default function AdminDashboardPage() {
                   {stats.withSnap.map((repo, i) => (
                     <span
                       key={repo.title}
-                      className={i === 0 ? 'bg-accent' : i === 1 ? 'bg-[#4A453E]' : i === 2 ? 'bg-[#6E685D]' : i === 3 ? 'bg-[#8C8579]' : 'bg-[#A79D8A]'}
+                      className={i === 0 ? 'bg-accent' : i === 1 ? 'bg-emerald' : i === 2 ? 'bg-amber' : i === 3 ? 'bg-console-muted' : 'bg-console-line'}
                       style={{ width: `${(repo.bytes / stats.total) * 100}%` }}
                       title={`${repo.title} — ${formatBytes(repo.bytes)}`}
                     />
@@ -269,35 +292,56 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
-        <section aria-labelledby="importer-heading" className="border border-console-line bg-console p-5">
+        <section id="importer" aria-labelledby="importer-heading" className="border border-console-line bg-console p-5">
           <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-emerald">Smart importer</p>
           <h2 id="importer-heading" className="mt-3 font-display text-[1.9rem] leading-tight text-console-text">
             Pull repos, not forms.
           </h2>
           <p className="mt-2 text-[13px] leading-relaxed text-console-muted">
-            Reads README, stack, languages and images on import, then backs up the default branch.
+            Reads README, stack, languages and images on import, then backs up the default branch. Only repositories
+            that are not yet connected are listed.
           </p>
-          <button
-            type="button"
-            onClick={handleLoadRepos}
-            className="mt-5 min-h-[38px] w-full border border-console-line bg-console-elevated px-4 py-2 font-mono text-[10px] uppercase tracking-[0.1em] text-console-text transition-colors hover:border-emerald/50"
-          >
-            Load GitHub App repos
-          </button>
 
-          {repos.length > 0 && (
-            <div className="mt-4">
+          <p className="mt-4 font-mono text-[8px] uppercase tracking-[0.14em] text-console-dim">
+            {repoLoading
+              ? 'Loading available repositories…'
+              : `${repoCounts.available} available · ${repoCounts.connected} connected`}
+          </p>
+
+          {repoError && (
+            <p role="alert" className="mt-3 border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-[9px] text-danger">
+              {repoError}
+            </p>
+          )}
+
+          {repoCounts.available > 0 && (
+            <input
+              type="search"
+              value={repoQuery}
+              onChange={(event) => setRepoQuery(event.target.value)}
+              placeholder="Filter repositories"
+              aria-label="Filter available repositories"
+              className="mt-3 w-full rounded-[2px] border border-console-line bg-console-input px-2.5 py-2 font-mono text-[10px] text-console-text placeholder:text-console-dim focus:border-console-focus focus:outline-none"
+            />
+          )}
+
+          {!repoLoading && repoCounts.available === 0 && !repoError ? (
+            <p className="mt-4 border border-dashed border-console-line px-4 py-6 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-console-dim">
+              {repoCounts.total === 0
+                ? 'No repositories found in this installation.'
+                : 'Every repository in this installation is already imported.'}
+            </p>
+          ) : filteredRepos.length > 0 ? (
+            <div className="mt-3">
               <ul className="max-h-56 divide-y divide-console-line overflow-y-auto border border-console-line">
-                {repos.map((repo) => {
-                  const connected = connectedRepoIds.has(repo.id);
+                {filteredRepos.map((repo) => {
                   const mode = selectedIds[repo.id];
                   return (
                     <li key={repo.id} className="flex items-center justify-between gap-2 px-2.5 py-2">
                       <label className="flex min-w-0 items-center gap-2">
                         <input
                           type="checkbox"
-                          disabled={connected}
-                          checked={Boolean(mode) || connected}
+                          checked={Boolean(mode)}
                           onChange={() => toggleRepoSelect(repo.id)}
                           className="h-3.5 w-3.5 accent-emerald"
                         />
@@ -305,9 +349,7 @@ export default function AdminDashboardPage() {
                           {repo.fullName}
                         </span>
                       </label>
-                      {connected ? (
-                        <span className="shrink-0 font-mono text-[8px] uppercase tracking-[0.1em] text-emerald">on</span>
-                      ) : mode ? (
+                      {mode && (
                         <select
                           value={mode}
                           onChange={(e) =>
@@ -322,7 +364,7 @@ export default function AdminDashboardPage() {
                           <option value="showcase">Showcase</option>
                           <option value="backup_only">Backup only</option>
                         </select>
-                      ) : null}
+                      )}
                     </li>
                   );
                 })}
@@ -339,11 +381,13 @@ export default function AdminDashboardPage() {
                 </button>
               )}
             </div>
+          ) : (
+            repos.length > 0 && (
+              <p className="mt-3 border border-dashed border-console-line px-4 py-4 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-console-dim">
+                No repositories match “{repoQuery}”.
+              </p>
+            )
           )}
-
-          <p className="mt-4 font-mono text-[8px] uppercase tracking-[0.14em] text-console-dim">
-            {projects.length} of {repos.length || projects.length} already connected
-          </p>
         </section>
       </div>
 

@@ -20,10 +20,12 @@
   --color-console-bg: #0a0b0d;
   --color-console: #11141a;
   --color-console-elevated: #171b23;
+  --color-console-input: #090b0e;
   --color-console-line: #232834;
   --color-console-text: #f3f4f6;
   --color-console-muted: #9ca3af;
   --color-console-dim: #808894;
+  --color-console-focus: #10b981;
   --color-emerald: #10b981;
   --color-amber: #f59e0b;
   --color-danger: #ef4444;
@@ -36,6 +38,32 @@
 html {
   background-color: var(--color-paper);
   scroll-behavior: smooth;
+}
+
+/*
+ * Admin console themes. The dashboard switches `data-admin-mode` between
+ * light and dark; `data-admin-theme` keeps the user's full preference
+ * (light/dark/system). Public pages never receive these attributes.
+ */
+html[data-admin-mode='dark'] {
+  color-scheme: dark;
+}
+
+html[data-admin-mode='light'] {
+  color-scheme: light;
+
+  --color-console-bg: #f4f5f7;
+  --color-console: #ffffff;
+  --color-console-elevated: #eef1f4;
+  --color-console-input: #ffffff;
+  --color-console-line: #d7dce3;
+  --color-console-text: #15181d;
+  --color-console-muted: #505864;
+  --color-console-dim: #6b7280;
+  --color-console-focus: #047857;
+  --color-emerald: #047857;
+  --color-amber: #b45309;
+  --color-danger: #b42318;
 }
 
 body {
@@ -68,6 +96,15 @@ pre,
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
+}
+
+/*
+ * The public accent ring is wrong for the console (it showed up as a red
+ * border on focused inputs). Admin pages get a console-toned ring instead.
+ */
+html[data-admin-theme] :focus-visible {
+  outline-color: var(--color-console-focus);
+  outline-offset: 2px;
 }
 
 .contact-dialog::backdrop {

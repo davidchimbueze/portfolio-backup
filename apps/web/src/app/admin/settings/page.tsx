@@ -213,13 +213,13 @@ function normalizeUrl(value: string): string {
 }
 
 const INPUT_CLASS =
-  'mt-1 w-full rounded border border-[#232834] bg-[#090b0e] px-3 py-2 text-sm text-gray-100 outline-none transition-colors focus:border-emerald-500/60';
+  'mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text outline-none transition-colors focus:border-emerald/60';
 const PRIMARY_BUTTON =
-  'inline-flex min-h-[38px] items-center gap-2 rounded bg-emerald-500 px-3.5 py-1.5 font-mono text-xs font-semibold text-black transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-[38px] items-center gap-2 rounded bg-emerald px-3.5 py-1.5 font-mono text-xs font-semibold text-console-bg transition-colors hover:bg-emerald disabled:cursor-not-allowed disabled:opacity-50';
 const SECONDARY_BUTTON =
-  'inline-flex min-h-[38px] items-center gap-2 rounded border border-[#232834] bg-[#171b23] px-3.5 py-1.5 font-mono text-xs text-gray-200 transition-colors hover:border-emerald-500/50 hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-[38px] items-center gap-2 rounded border border-console-line bg-console-elevated px-3.5 py-1.5 font-mono text-xs text-console-text transition-colors hover:border-emerald/50 hover:text-emerald disabled:cursor-not-allowed disabled:opacity-50';
 const DANGER_BUTTON =
-  'inline-flex min-h-[38px] items-center gap-2 rounded border border-[#232834] bg-transparent px-3.5 py-1.5 font-mono text-xs text-gray-400 transition-colors hover:border-red-500/50 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-[38px] items-center gap-2 rounded border border-console-line bg-transparent px-3.5 py-1.5 font-mono text-xs text-console-muted transition-colors hover:border-danger/50 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50';
 
 function formatMegabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -405,34 +405,34 @@ export default function AdminSettingsPage() {
 
   return (
     <main id="main-content" className="mx-auto max-w-3xl space-y-6">
-      <header className="border-b border-[#232834] pb-4">
-        <h1 className="text-2xl font-bold text-gray-50">Profile &amp; Settings</h1>
-        <p className="mt-1 font-mono text-xs text-gray-400">
+      <header className="border-b border-console-line pb-4">
+        <h1 className="text-2xl font-bold text-console-text">Profile &amp; Settings</h1>
+        <p className="mt-1 font-mono text-xs text-console-muted">
           Hero identity, portrait, contact links, availability, and GitHub App ID
         </p>
       </header>
 
-      {error && <div role="alert" className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
-      {saved && <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">Settings saved and public manifest updated.</div>}
+      {error && <div role="alert" className="rounded border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{error}</div>}
+      {saved && <div className="rounded border border-emerald/40 bg-emerald/10 p-3 text-sm text-emerald">Settings saved and public manifest updated.</div>}
 
-      <form onSubmit={handleSave} className="space-y-4 rounded-lg border border-[#232834] bg-[#11141a] p-6">
+      <form onSubmit={handleSave} className="space-y-4 rounded-lg border border-console-line bg-console p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="ownerName" className="block font-mono text-xs text-gray-300">Owner Name</label>
+            <label htmlFor="ownerName" className="block font-mono text-xs text-console-muted">Owner Name</label>
             <input id="ownerName" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className={INPUT_CLASS} />
           </div>
           <div>
-            <label htmlFor="headline" className="block font-mono text-xs text-gray-300">Role / Headline</label>
+            <label htmlFor="headline" className="block font-mono text-xs text-console-muted">Role / Headline</label>
             <input id="headline" value={headline} onChange={(e) => setHeadline(e.target.value)} className={INPUT_CLASS} />
           </div>
         </div>
         <div>
-          <label htmlFor="tagline" className="block font-mono text-xs text-gray-300">Positioning Tagline</label>
+          <label htmlFor="tagline" className="block font-mono text-xs text-console-muted">Positioning Tagline</label>
           <input id="tagline" value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="Building resilient distributed systems and AI tooling." className={INPUT_CLASS} />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="location" className="block font-mono text-xs text-gray-300">Location</label>
+            <label htmlFor="location" className="block font-mono text-xs text-console-muted">Location</label>
             <select id="location" value={location} onChange={(e) => setLocation(e.target.value)} className={INPUT_CLASS}>
               <option value="">Select location…</option>
               {locationGroups.map((group) => (
@@ -445,7 +445,7 @@ export default function AdminSettingsPage() {
             </select>
           </div>
           <div>
-            <label htmlFor="timezone" className="block font-mono text-xs text-gray-300">Timezone</label>
+            <label htmlFor="timezone" className="block font-mono text-xs text-console-muted">Timezone</label>
             <select id="timezone" value={timezone} onChange={(e) => setTimezone(e.target.value)} className={INPUT_CLASS}>
               <option value="">Select timezone…</option>
               {timezoneGroups.map((group) => (
@@ -458,7 +458,7 @@ export default function AdminSettingsPage() {
             </select>
           </div>
           <div>
-            <label htmlFor="availStatus" className="block font-mono text-xs text-gray-300">Availability Status</label>
+            <label htmlFor="availStatus" className="block font-mono text-xs text-console-muted">Availability Status</label>
             <select id="availStatus" value={availabilityStatus} onChange={(e) => setAvailabilityStatus(e.target.value as AvailabilityStatus)} className={INPUT_CLASS}>
               <option value="open">Open to roles</option>
               <option value="limited">Limited availability</option>
@@ -466,34 +466,34 @@ export default function AdminSettingsPage() {
             </select>
           </div>
           <div>
-            <label htmlFor="availNote" className="block font-mono text-xs text-gray-300">Availability Badge Note</label>
+            <label htmlFor="availNote" className="block font-mono text-xs text-console-muted">Availability Badge Note</label>
             <input id="availNote" value={availabilityNote} onChange={(e) => setAvailabilityNote(e.target.value)} placeholder="Open to AI/Backend roles" className={INPUT_CLASS} />
           </div>
           <div>
-            <label htmlFor="emailPublic" className="block font-mono text-xs text-gray-300">Public Contact Email</label>
+            <label htmlFor="emailPublic" className="block font-mono text-xs text-console-muted">Public Contact Email</label>
             <input id="emailPublic" value={emailPublic} onChange={(e) => setEmailPublic(e.target.value)} className={INPUT_CLASS} />
           </div>
           <div>
-            <label htmlFor="bookingUrl" className="block font-mono text-xs text-gray-300">Booking URL (Cal.com)</label>
+            <label htmlFor="bookingUrl" className="block font-mono text-xs text-console-muted">Booking URL (Cal.com)</label>
             <input id="bookingUrl" value={bookingUrl} onChange={(e) => setBookingUrl(e.target.value)} className={INPUT_CLASS} />
           </div>
         </div>
         <div>
-          <label htmlFor="bio" className="block font-mono text-xs text-gray-300">Bio (Markdown)</label>
+          <label htmlFor="bio" className="block font-mono text-xs text-console-muted">Bio (Markdown)</label>
           <textarea id="bio" rows={5} value={bioMd} onChange={(e) => setBioMd(e.target.value)} className={`${INPUT_CLASS} font-mono text-xs`} />
         </div>
         <div>
-          <label htmlFor="skills" className="block font-mono text-xs text-gray-300">Skills (comma-separated)</label>
+          <label htmlFor="skills" className="block font-mono text-xs text-console-muted">Skills (comma-separated)</label>
           <input id="skills" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} className={INPUT_CLASS} />
         </div>
 
         <fieldset className="space-y-3">
-          <legend className="font-mono text-xs text-gray-300">Contact links</legend>
-          <p className="font-mono text-[10px] text-gray-500">
+          <legend className="font-mono text-xs text-console-muted">Contact links</legend>
+          <p className="font-mono text-[10px] text-console-dim">
             Name and URL are shown side by side in the public contact section.
           </p>
           {contactLinks.length === 0 && (
-            <p className="rounded border border-dashed border-[#232834] px-3 py-3 font-mono text-xs text-gray-500">
+            <p className="rounded border border-dashed border-console-line px-3 py-3 font-mono text-xs text-console-dim">
               No contact links yet.
             </p>
           )}
@@ -532,38 +532,38 @@ export default function AdminSettingsPage() {
         </fieldset>
 
         <div>
-          <label htmlFor="installId" className="block font-mono text-xs text-gray-300">GitHub App Installation ID</label>
+          <label htmlFor="installId" className="block font-mono text-xs text-console-muted">GitHub App Installation ID</label>
           <input id="installId" value={installationId} onChange={(e) => setInstallationId(e.target.value)} className={`${INPUT_CLASS} w-64 font-mono text-xs`} />
         </div>
-        <button type="submit" className="min-h-[42px] rounded bg-emerald-500 px-4 py-2 font-mono text-xs font-semibold text-black hover:bg-emerald-400">
+        <button type="submit" className="min-h-[42px] rounded bg-emerald px-4 py-2 font-mono text-xs font-semibold text-console-bg hover:bg-emerald">
           Save Settings
         </button>
       </form>
 
-      <section className="space-y-5 rounded-lg border border-[#232834] bg-[#11141a] p-6">
+      <section className="space-y-5 rounded-lg border border-console-line bg-console p-6">
         <div>
-          <h2 className="text-base font-semibold text-gray-100">Portrait &amp; résumé</h2>
-          <p className="mt-1 font-mono text-xs text-gray-500">
+          <h2 className="text-base font-semibold text-console-text">Portrait &amp; résumé</h2>
+          <p className="mt-1 font-mono text-xs text-console-dim">
             The portrait is the hero image on the public site. The résumé is linked from the contact section.
           </p>
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2">
           <div>
-            <span className="block font-mono text-xs text-gray-300">Portrait</span>
+            <span className="block font-mono text-xs text-console-muted">Portrait</span>
             {avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={avatarUrl}
                 alt="Current portrait"
-                className="mt-3 aspect-[4/5] w-40 rounded-sm border border-[#232834] object-cover"
+                className="mt-3 aspect-[4/5] w-40 rounded-sm border border-console-line object-cover"
               />
             ) : (
-              <div className="mt-3 flex aspect-[4/5] w-40 items-center justify-center rounded-sm border border-dashed border-[#232834] px-4 text-center font-mono text-[10px] leading-relaxed text-gray-500">
+              <div className="mt-3 flex aspect-[4/5] w-40 items-center justify-center rounded-sm border border-dashed border-console-line px-4 text-center font-mono text-[10px] leading-relaxed text-console-dim">
                 No portrait uploaded
               </div>
             )}
-            <p className="mt-2 font-mono text-[10px] text-gray-500">
+            <p className="mt-2 font-mono text-[10px] text-console-dim">
               4:5 portrait · JPG, PNG, WebP, or AVIF · resized to 1600px · max 8 MB
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -605,14 +605,14 @@ export default function AdminSettingsPage() {
           </div>
 
           <div>
-            <span className="block font-mono text-xs text-gray-300">Résumé</span>
-            <div className="mt-3 flex aspect-[4/5] w-40 flex-col items-center justify-center gap-2 rounded-sm border border-[#232834] bg-[#090b0e] px-4 text-center">
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-gray-500">PDF</span>
-              <span className="font-mono text-[11px] text-gray-300">
+            <span className="block font-mono text-xs text-console-muted">Résumé</span>
+            <div className="mt-3 flex aspect-[4/5] w-40 flex-col items-center justify-center gap-2 rounded-sm border border-console-line bg-console-input px-4 text-center">
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-console-dim">PDF</span>
+              <span className="font-mono text-[11px] text-console-muted">
                 {resumeUrl ? 'Résumé uploaded' : 'No résumé uploaded'}
               </span>
             </div>
-            <p className="mt-2 font-mono text-[10px] text-gray-500">
+            <p className="mt-2 font-mono text-[10px] text-console-dim">
               {resumeUrl
                 ? 'Linked from the contact section · PDF · max 10 MB'
                 : 'Upload a PDF to enable the public link · max 10 MB'}

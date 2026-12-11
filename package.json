@@ -2,6 +2,9 @@
   "name": "personal-portfolio-backup",
   "version": "1.0.0",
   "private": true,
+  "description": "A single-owner portfolio site with an automated, restorable GitHub project backup system.",
+  "license": "Apache-2.0",
+  "author": "Portfolio Backup contributors",
   "workspaces": [
     "packages/shared",
     "apps/api",
@@ -20,8 +23,7 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "@neon/config": "^1.14.17",
-    "@neon/env": "^2.1.20"
+    "@neon/config": "^1.14.17"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
