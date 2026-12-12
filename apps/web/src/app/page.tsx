@@ -131,7 +131,7 @@ export default async function HomePage() {
         </section>
 
         {/* About / Bio */}
-        {site.bioMd.trim().length > 0 && (
+        {site.showBio !== false && site.bioMd.trim().length > 0 && (
           <section aria-labelledby="about-heading" className="border-b border-rule">
             <div className="mx-auto grid max-w-[1280px] gap-8 px-5 py-14 sm:px-10 md:grid-cols-[220px_minmax(0,1fr)] md:gap-16 lg:px-20 lg:py-16">
               <div>

@@ -21,6 +21,7 @@ export interface SiteSettingsDTO {
   heroTitle?: string;
   tagline: string;
   bioMd: string;
+  showBio?: boolean;
   location: string;
   timezone: string;
   availabilityStatus: AvailabilityStatus;

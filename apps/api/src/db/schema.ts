@@ -42,6 +42,7 @@ export const siteSettings = pgTable(
     heroTitle: text('hero_title').notNull().default('Intelligence, built for the real world.'),
     tagline: text('tagline').notNull().default(''),
     bioMd: text('bio_md').notNull().default(''),
+    showBio: boolean('show_bio').notNull().default(true),
     location: text('location').notNull().default(''),
     timezone: text('timezone').notNull().default(''),
     availabilityStatus: text('availability_status').notNull().default('open'),

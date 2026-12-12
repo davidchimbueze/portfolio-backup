@@ -40,6 +40,7 @@ export const updateSiteSettingsSchema = z.object({
   heroTitle: z.string().max(160).optional(),
   tagline: z.string().max(300).optional(),
   bioMd: z.string().max(10_000),
+  showBio: z.boolean().optional(),
   location: z.string().max(120).optional(),
   timezone: z.string().max(80).optional(),
   availabilityStatus: z.enum(['open', 'limited', 'unavailable']).optional(),

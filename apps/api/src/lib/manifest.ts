@@ -140,6 +140,7 @@ export async function buildPublicManifest(db: Database, storage: StorageClient):
     heroTitle: settingsRow?.heroTitle ?? 'Intelligence, built for the real world.',
     tagline: settingsRow?.tagline ?? '',
     bioMd: settingsRow?.bioMd ?? '',
+    showBio: settingsRow?.showBio ?? true,
     location: settingsRow?.location ?? '',
     timezone: settingsRow?.timezone ?? '',
     availabilityStatus: (settingsRow?.availabilityStatus as AvailabilityStatus) ?? 'open',

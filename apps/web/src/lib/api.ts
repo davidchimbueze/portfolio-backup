@@ -55,6 +55,7 @@ const EMPTY_MANIFEST: PublicSiteManifestDTO = {
     heroTitle: 'Intelligence, built for the real world.',
     tagline: '',
     bioMd: '',
+    showBio: true,
     location: '',
     timezone: '',
     availabilityStatus: 'open',

@@ -237,6 +237,7 @@ export default function AdminSettingsPage() {
   const [emailPublic, setEmailPublic] = useState('');
   const [bookingUrl, setBookingUrl] = useState('');
   const [bioMd, setBioMd] = useState('');
+  const [showBio, setShowBio] = useState(true);
   const [skillsText, setSkillsText] = useState('');
   const [contactLinks, setContactLinks] = useState<ContactLink[]>([]);
   const [installationId, setInstallationId] = useState('');
@@ -263,6 +264,7 @@ export default function AdminSettingsPage() {
       setEmailPublic(data.emailPublic);
       setBookingUrl(data.bookingUrl);
       setBioMd(data.bioMd);
+      setShowBio(data.showBio ?? true);
       setSkillsText(data.skills.join(', '));
       setContactLinks(
         data.contactLinks.length > 0 ? data.contactLinks.map((link) => ({ ...link })) : []
@@ -391,6 +393,7 @@ export default function AdminSettingsPage() {
           emailPublic,
           bookingUrl,
           bioMd,
+          showBio,
           skills: skillsText.split(',').map((s) => s.trim()).filter(Boolean),
           contactLinks: links,
           githubInstallationId: installationId ? Number(installationId) : null,
@@ -485,8 +488,19 @@ export default function AdminSettingsPage() {
             <input id="bookingUrl" value={bookingUrl} onChange={(e) => setBookingUrl(e.target.value)} className={INPUT_CLASS} />
           </div>
         </div>
-        <div>
-          <label htmlFor="bio" className="block font-mono text-xs text-console-muted">Bio (Markdown)</label>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="bio" className="block font-mono text-xs text-console-muted">Bio (Markdown)</label>
+            <label className="inline-flex items-center gap-2 font-mono text-xs text-console-muted">
+              <input
+                type="checkbox"
+                checked={showBio}
+                onChange={(e) => setShowBio(e.target.checked)}
+                className="accent-emerald"
+              />
+              Show About / Bio section on public home page
+            </label>
+          </div>
           <textarea id="bio" rows={5} value={bioMd} onChange={(e) => setBioMd(e.target.value)} className={`${INPUT_CLASS} font-mono text-xs`} />
         </div>
         <div>
