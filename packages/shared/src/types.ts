@@ -18,6 +18,7 @@ export interface ContactLinkDTO {
 export interface SiteSettingsDTO {
   ownerName: string;
   headline: string;
+  heroTitle?: string;
   tagline: string;
   bioMd: string;
   location: string;
@@ -271,4 +272,11 @@ export interface GitHubRepoDTO {
   private: boolean;
   defaultBranch: string;
   sizeKb: number;
+}
+
+export interface GitHubImageEntryDTO {
+  path: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
 }

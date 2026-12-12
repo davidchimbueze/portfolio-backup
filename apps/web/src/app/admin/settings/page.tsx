@@ -228,6 +228,7 @@ function formatMegabytes(bytes: number): string {
 export default function AdminSettingsPage() {
   const [ownerName, setOwnerName] = useState('');
   const [headline, setHeadline] = useState('');
+  const [heroTitle, setHeroTitle] = useState('');
   const [tagline, setTagline] = useState('');
   const [location, setLocation] = useState('');
   const [timezone, setTimezone] = useState('');
@@ -253,6 +254,7 @@ export default function AdminSettingsPage() {
       const data = await apiProxyFetch<SiteSettingsDTO & { githubInstallationId: number | null }>('admin/settings');
       setOwnerName(data.ownerName);
       setHeadline(data.headline);
+      setHeroTitle(data.heroTitle ?? 'Intelligence, built for the real world.');
       setTagline(data.tagline);
       setLocation(data.location);
       setTimezone(data.timezone);
@@ -380,6 +382,7 @@ export default function AdminSettingsPage() {
         body: JSON.stringify({
           ownerName,
           headline,
+          heroTitle,
           tagline,
           location,
           timezone,
@@ -425,6 +428,10 @@ export default function AdminSettingsPage() {
             <label htmlFor="headline" className="block font-mono text-xs text-console-muted">Role / Headline</label>
             <input id="headline" value={headline} onChange={(e) => setHeadline(e.target.value)} className={INPUT_CLASS} />
           </div>
+        </div>
+        <div>
+          <label htmlFor="heroTitle" className="block font-mono text-xs text-console-muted">Hero Display Headline</label>
+          <input id="heroTitle" value={heroTitle} onChange={(e) => setHeroTitle(e.target.value)} placeholder="Intelligence, built for the real world." className={INPUT_CLASS} />
         </div>
         <div>
           <label htmlFor="tagline" className="block font-mono text-xs text-console-muted">Positioning Tagline</label>

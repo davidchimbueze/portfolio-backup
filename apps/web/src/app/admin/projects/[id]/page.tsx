@@ -8,6 +8,7 @@ import {
   isProjectCategory,
   PROJECT_CATEGORIES,
   type AdminProjectDetailDTO,
+  type GitHubImageEntryDTO,
   type MediaFitMode,
   type MediaRole,
   type ProjectMetricDTO,
@@ -58,6 +59,11 @@ export default function AdminProjectEditorPage() {
   const [mediaFitMode, setMediaFitMode] = useState<MediaFitMode>('auto');
   const [mediaFrameBg, setMediaFrameBg] = useState<string>('auto');
   const [isPublicCover, setIsPublicCover] = useState(true);
+  const [repoImages, setRepoImages] = useState<GitHubImageEntryDTO[] | null>(null);
+  const [repoBranch, setRepoBranch] = useState<string>('');
+  const [repoImageFilter, setRepoImageFilter] = useState('');
+  const [loadingRepoImages, setLoadingRepoImages] = useState(false);
+  const [importingPath, setImportingPath] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloadInfo, setDownloadInfo] = useState<SnapshotDownloadInfo | null>(null);
@@ -284,6 +290,52 @@ export default function AdminProjectEditorPage() {
       await loadDetail();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Media upload failed');
+    }
+  };
+
+  const handleLoadRepoImages = async () => {
+    setError(null);
+    setLoadingRepoImages(true);
+    try {
+      const res = await apiProxyFetch<{ branch: string; images: GitHubImageEntryDTO[] }>(
+        `admin/projects/${id}/github-media`
+      );
+      setRepoBranch(res.branch);
+      setRepoImages(res.images);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to list repository images');
+    } finally {
+      setLoadingRepoImages(false);
+    }
+  };
+
+  const handleImportRepoImage = async (entry: GitHubImageEntryDTO) => {
+    setError(null);
+    setImportingPath(entry.path);
+    try {
+      await apiProxyFetch(`admin/projects/${id}/media/from-github`, {
+        method: 'POST',
+        body: JSON.stringify({
+          path: entry.path,
+          branch: repoBranch || undefined,
+          altText: altText.trim() || entry.filename,
+          caption: caption.trim(),
+          role: mediaRole,
+          isPublicCover,
+          fitMode: mediaFitMode,
+          frameBg: mediaFrameBg,
+        }),
+      });
+      setAltText('');
+      setCaption('');
+      setMediaFitMode('auto');
+      setMediaFrameBg('auto');
+      setStatusMsg(`Imported ${entry.filename} from GitHub (${repoBranch}).`);
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'GitHub image import failed');
+    } finally {
+      setImportingPath(null);
     }
   };
 
@@ -611,7 +663,64 @@ export default function AdminProjectEditorPage() {
             onChange={handleFileUpload}
             className="block cursor-pointer font-mono text-xs text-console-muted file:mr-4 file:cursor-pointer file:rounded-[2px] file:border file:border-emerald/40 file:bg-emerald/15 file:px-4 file:py-2 file:font-mono file:text-[11px] file:font-semibold file:uppercase file:tracking-[0.1em] file:text-emerald file:transition-colors hover:file:border-emerald hover:file:bg-emerald/25"
           />
+          {detail.project.githubFullName && (
+            <button
+              type="button"
+              onClick={handleLoadRepoImages}
+              disabled={loadingRepoImages}
+              className="rounded-[2px] border border-console-line bg-console-elevated px-3 py-2 font-mono text-[11px] uppercase tracking-[0.08em] text-console-text transition-colors hover:border-emerald/50 disabled:opacity-50"
+            >
+              {loadingRepoImages ? 'Scanning repo…' : repoImages ? 'Refresh repo images' : 'Pick from GitHub repo'}
+            </button>
+          )}
         </div>
+        {repoImages && (
+          <div className="space-y-2 rounded border border-console-line bg-console-input p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] text-console-muted">
+                {detail.project.githubFullName} ({repoBranch}) · {repoImages.length} image(s)
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  value={repoImageFilter}
+                  onChange={(e) => setRepoImageFilter(e.target.value)}
+                  placeholder="Filter path or icon…"
+                  className="rounded border border-console-line bg-console px-2.5 py-1 font-mono text-xs text-console-text"
+                />
+                <button
+                  type="button"
+                  onClick={() => setRepoImages(null)}
+                  className="font-mono text-[11px] text-console-muted hover:text-console-text"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            {repoImages.length === 0 ? (
+              <p className="font-mono text-xs text-console-dim">No supported images (.png, .jpg, .webp, .avif, .svg) found in this repository.</p>
+            ) : (
+              <ul className="max-h-56 divide-y divide-console-line overflow-y-auto">
+                {repoImages
+                  .filter((img) => img.path.toLowerCase().includes(repoImageFilter.trim().toLowerCase()))
+                  .map((img) => (
+                    <li key={img.path} className="flex items-center justify-between gap-3 py-1.5 font-mono text-xs">
+                      <span className="truncate text-console-text" title={img.path}>
+                        {img.path} <span className="text-console-dim">({img.mimeType}, {Math.max(1, Math.round(img.sizeBytes / 1024))} KB)</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleImportRepoImage(img)}
+                        disabled={importingPath === img.path}
+                        className="shrink-0 rounded border border-emerald/40 bg-emerald/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald hover:bg-emerald/25 disabled:opacity-50"
+                      >
+                        {importingPath === img.path ? 'Importing…' : 'Import'}
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        )}
         <ul className="divide-y divide-console-line text-sm">
           {detail.mediaAssets.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 font-mono text-xs text-console-muted">

@@ -1,5 +1,20 @@
 import crypto from 'node:crypto';
-import type { GitHubRepoDTO } from '@portfolio/shared';
+import { MAX_MEDIA_SIZE_BYTES, type GitHubImageEntryDTO, type GitHubRepoDTO } from '@portfolio/shared';
+
+const IMAGE_MIME_BY_EXT: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.svg': 'image/svg+xml',
+};
+
+export function imageMimeForRepoPath(filePath: string): string | null {
+  const dot = filePath.lastIndexOf('.');
+  if (dot < 0) return null;
+  return IMAGE_MIME_BY_EXT[filePath.slice(dot).toLowerCase()] ?? null;
+}
 
 interface GitHubAppConfig {
   appId: string;
@@ -330,5 +345,97 @@ export class GitHubAppClient {
       }
     }
     return replayed;
+  }
+
+  /**
+   * Lists image files in a repository tree (on `branch` or the repo default branch)
+   * that match allowed portfolio image MIME types and size limits.
+   */
+  public async listRepoImages(
+    installationId: number,
+    repoFullName: string,
+    branch?: string
+  ): Promise<{ branch: string; images: GitHubImageEntryDTO[] }> {
+    const token = await this.mintInstallationToken(installationId);
+    const headers = {
+      Authorization: `token ${token}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'portfolio-backup-app',
+    };
+
+    let targetBranch = branch;
+    if (!targetBranch) {
+      const repoRes = await fetch(`https://api.github.com/repos/${repoFullName}`, { headers });
+      if (!repoRes.ok) {
+        throw new Error(`GitHub repo fetch failed: ${repoRes.status}`);
+      }
+      const repoJson = (await repoRes.json()) as { default_branch: string };
+      targetBranch = repoJson.default_branch;
+    }
+
+    const treeRes = await fetch(
+      `https://api.github.com/repos/${repoFullName}/git/trees/${encodeURIComponent(targetBranch)}?recursive=1`,
+      { headers }
+    );
+    if (!treeRes.ok) {
+      throw new Error(`GitHub tree fetch failed: ${treeRes.status}`);
+    }
+
+    const treeJson = (await treeRes.json()) as {
+      tree?: Array<{ path?: string; type?: string; size?: number }>;
+    };
+
+    const images: GitHubImageEntryDTO[] = [];
+    for (const item of treeJson.tree ?? []) {
+      if (item.type !== 'blob' || !item.path) continue;
+      if (item.path.includes('node_modules/') || item.path.startsWith('.git/')) continue;
+      const mimeType = imageMimeForRepoPath(item.path);
+      if (!mimeType) continue;
+      const sizeBytes = item.size ?? 0;
+      if (sizeBytes <= 0 || sizeBytes > MAX_MEDIA_SIZE_BYTES) continue;
+      const filename = item.path.slice(item.path.lastIndexOf('/') + 1);
+      images.push({ path: item.path, filename, mimeType, sizeBytes });
+    }
+
+    images.sort((a, b) => a.path.localeCompare(b.path));
+    return { branch: targetBranch, images };
+  }
+
+  /**
+   * Downloads raw bytes for a single image file from a repository via the
+   * authenticated GitHub App installation token.
+   */
+  public async downloadRepoFile(
+    installationId: number,
+    repoFullName: string,
+    filePath: string,
+    branch?: string
+  ): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
+    const mimeType = imageMimeForRepoPath(filePath);
+    if (!mimeType) {
+      throw new Error('Unsupported image extension');
+    }
+
+    const token = await this.mintInstallationToken(installationId);
+    const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+    const query = branch ? `?ref=${encodeURIComponent(branch)}` : '';
+    const res = await fetch(`https://api.github.com/repos/${repoFullName}/contents/${encodedPath}${query}`, {
+      headers: {
+        Authorization: `token ${token}`,
+        Accept: 'application/vnd.github.raw+json',
+        'User-Agent': 'portfolio-backup-app',
+      },
+    });
+    if (!res.ok) {
+      throw new Error(`GitHub file download failed: ${res.status}`);
+    }
+
+    const buffer = Buffer.from(await res.arrayBuffer());
+    if (buffer.length === 0 || buffer.length > MAX_MEDIA_SIZE_BYTES) {
+      throw new Error('Downloaded file size is invalid or exceeds limit');
+    }
+
+    const filename = filePath.slice(filePath.lastIndexOf('/') + 1);
+    return { buffer, filename, mimeType };
   }
 }

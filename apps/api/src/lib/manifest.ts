@@ -137,6 +137,7 @@ export async function buildPublicManifest(db: Database, storage: StorageClient):
   const site: SiteSettingsDTO = {
     ownerName: settingsRow?.ownerName ?? 'Portfolio Owner',
     headline: settingsRow?.headline ?? 'Software Engineer',
+    heroTitle: settingsRow?.heroTitle ?? 'Intelligence, built for the real world.',
     tagline: settingsRow?.tagline ?? '',
     bioMd: settingsRow?.bioMd ?? '',
     location: settingsRow?.location ?? '',

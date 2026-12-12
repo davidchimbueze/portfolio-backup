@@ -52,6 +52,7 @@ const EMPTY_MANIFEST: PublicSiteManifestDTO = {
   site: {
     ownerName: 'Portfolio Owner',
     headline: 'Software Engineer',
+    heroTitle: 'Intelligence, built for the real world.',
     tagline: '',
     bioMd: '',
     location: '',

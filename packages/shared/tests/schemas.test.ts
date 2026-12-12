@@ -5,6 +5,7 @@ import {
   confirmMediaSchema,
   createProjectSchema,
   gitShaSchema,
+  importGitHubMediaSchema,
   presignMediaSchema,
   pruneSnapshotsSchema,
   reorderMediaSchema,
@@ -128,5 +129,17 @@ describe('shared schemas', () => {
     expect(updated.frameBg).toBe('#0B1528');
     expect(() => updateMediaSchema.parse({ fitMode: 'stretch' })).toThrow();
     expect(() => updateMediaSchema.parse({ frameBg: 'red' })).toThrow();
+  });
+
+  it('validates GitHub repo media import paths and rejects traversal', () => {
+    const valid = importGitHubMediaSchema.parse({
+      path: 'assets/icons/logo.svg',
+      role: 'cover',
+      isPublicCover: true,
+    });
+    expect(valid.fitMode).toBe('auto');
+    expect(() => importGitHubMediaSchema.parse({ path: '../secret.png' })).toThrow();
+    expect(() => importGitHubMediaSchema.parse({ path: '/etc/passwd.png' })).toThrow();
+    expect(() => importGitHubMediaSchema.parse({ path: 'assets\\logo.png' })).toThrow();
   });
 });

@@ -10,6 +10,7 @@ import {
   createProjectSchema,
   createProjectSectionSchema,
   filterUnimportedRepos,
+  importGitHubMediaSchema,
   MAX_MEDIA_SIZE_BYTES,
   MAX_SITE_IMAGE_SIZE_BYTES,
   MAX_SITE_RESUME_SIZE_BYTES,
@@ -61,6 +62,7 @@ import type { GitHubAppClient } from '../lib/github.js';
 import { formatRepoTitle, runSmartImport } from '../lib/importer.js';
 import { buildPublicProjectFromRows, publishAndRevalidate } from '../lib/manifest.js';
 import { triggerFrontendRevalidate } from '../lib/revalidate.js';
+import { normalizeImageBuffer } from '../lib/image-normalize.js';
 import { normalizeStoredImage } from '../lib/media-store.js';
 import { bundleFilename } from '../lib/snapshot-filename.js';
 import type { StorageClient } from '../lib/s3.js';
@@ -325,6 +327,7 @@ export async function registerAdminRoutes(
     return {
       ownerName: settings?.ownerName ?? 'Portfolio Owner',
       headline: settings?.headline ?? 'Software Engineer',
+      heroTitle: settings?.heroTitle ?? 'Intelligence, built for the real world.',
       tagline: settings?.tagline ?? '',
       bioMd: settings?.bioMd ?? '',
       location: settings?.location ?? '',
@@ -373,6 +376,7 @@ export async function registerAdminRoutes(
     return {
       ownerName: updated!.ownerName,
       headline: updated!.headline,
+      heroTitle: updated!.heroTitle,
       tagline: updated!.tagline,
       bioMd: updated!.bioMd,
       location: updated!.location,
@@ -1025,6 +1029,129 @@ export async function registerAdminRoutes(
         caption: parsed.data.caption,
         role: parsed.data.role,
         privateObjectKey: parsed.data.objectKey,
+        publicObjectKey: publicKey,
+        isPublicCover: parsed.data.isPublicCover,
+        width: storedWidth,
+        height: storedHeight,
+        fitMode: parsed.data.fitMode,
+        frameBg: parsed.data.frameBg,
+      })
+      .returning();
+
+    if (isLive) {
+      await refreshPublishedSnapshot(existing);
+      await publishAndRevalidate(db, storage, [existing.slug]);
+    }
+    return reply.code(201).send(mapMedia(created!, storage));
+  });
+
+  app.get('/api/admin/projects/:id/github-media', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { branch } = request.query as { branch?: string };
+    const [existing] = await db.select().from(projects).where(eq(projects.id, id));
+    if (!existing) {
+      return reply.code(404).send({ error: 'Project not found' });
+    }
+    if (!existing.githubFullName) {
+      return reply.code(400).send({ error: 'Project is not linked to a GitHub repository' });
+    }
+    const [owner] = await db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
+    if (!owner?.githubInstallationId) {
+      return reply.code(400).send({ error: 'GitHub App installation not configured' });
+    }
+    try {
+      return await github.listRepoImages(owner.githubInstallationId, existing.githubFullName, branch);
+    } catch (err) {
+      return reply.code(502).send({
+        error: err instanceof Error ? err.message : 'Failed to list repository images',
+      });
+    }
+  });
+
+  app.post('/api/admin/projects/:id/media/from-github', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = importGitHubMediaSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+
+    const [existing] = await db.select().from(projects).where(eq(projects.id, id));
+    if (!existing) {
+      return reply.code(404).send({ error: 'Project not found' });
+    }
+    if (!existing.githubFullName) {
+      return reply.code(400).send({ error: 'Project is not linked to a GitHub repository' });
+    }
+    const [owner] = await db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
+    if (!owner?.githubInstallationId) {
+      return reply.code(400).send({ error: 'GitHub App installation not configured' });
+    }
+
+    let downloaded: { buffer: Buffer; filename: string; mimeType: string };
+    try {
+      downloaded = await github.downloadRepoFile(
+        owner.githubInstallationId,
+        existing.githubFullName,
+        parsed.data.path,
+        parsed.data.branch
+      );
+    } catch (err) {
+      return reply.code(502).send({
+        error: err instanceof Error ? err.message : 'Failed to download image from GitHub',
+      });
+    }
+
+    let finalBuffer = downloaded.buffer;
+    let finalMimeType = downloaded.mimeType;
+    let storedWidth: number | null = null;
+    let storedHeight: number | null = null;
+
+    try {
+      const normalized = await normalizeImageBuffer(downloaded.buffer);
+      finalBuffer = normalized.buffer;
+      if (normalized.changed) {
+        finalMimeType = normalized.contentType;
+      }
+      if (normalized.outputWidth > 0 && normalized.outputHeight > 0) {
+        storedWidth = normalized.outputWidth;
+        storedHeight = normalized.outputHeight;
+      }
+    } catch {
+      // Keep original downloaded bytes if sharp cannot inspect or resize.
+    }
+
+    const assetId = crypto.randomUUID();
+    const privateObjectKey = `private-media/${id}/${assetId}`;
+    await storage.uploadBuffer(
+      privateObjectKey,
+      finalBuffer,
+      finalMimeType,
+      'public, max-age=31536000, immutable'
+    );
+
+    if (parsed.data.isPublicCover) {
+      await db.update(mediaAssets).set({ isPublicCover: false }).where(eq(mediaAssets.projectId, id));
+    }
+
+    let publicKey: string | null = null;
+    const isLive = existing.visibility === 'public' && existing.publishState === 'published';
+    if (isLive) {
+      publicKey = `public-media/${id}/${assetId}`;
+      await storage.copyObject(privateObjectKey, publicKey);
+    }
+
+    const [created] = await db
+      .insert(mediaAssets)
+      .values({
+        id: assetId,
+        projectId: id,
+        filename: downloaded.filename,
+        mimeType: finalMimeType,
+        sizeBytes: finalBuffer.length,
+        altText: parsed.data.altText,
+        caption: parsed.data.caption,
+        role: parsed.data.role,
+        privateObjectKey,
         publicObjectKey: publicKey,
         isPublicCover: parsed.data.isPublicCover,
         width: storedWidth,

@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
+import Markdown from 'react-markdown';
+import rehypeSanitize from 'rehype-sanitize';
+import remarkGfm from 'remark-gfm';
 import { ContactTrigger } from '@/components/ContactTrigger';
 import { MediaFrame } from '@/components/MediaFrame';
 import { ProjectIndex } from '@/components/ProjectIndex';
@@ -67,9 +70,7 @@ export default async function HomePage() {
                 id="hero-heading"
                 className="mt-5 font-display text-[clamp(2.9rem,6.2vw,4.6rem)] leading-[0.96] text-ink"
               >
-                Intelligence, built
-                <br />
-                for the real world.
+                {site.heroTitle || 'Intelligence, built for the real world.'}
               </h1>
               <p className="mt-7 max-w-[46ch] text-[1.05rem] leading-relaxed text-secondary">
                 {site.tagline ||
@@ -128,6 +129,44 @@ export default async function HomePage() {
             </figure>
           </div>
         </section>
+
+        {/* About / Bio */}
+        {site.bioMd.trim().length > 0 && (
+          <section aria-labelledby="about-heading" className="border-b border-rule">
+            <div className="mx-auto grid max-w-[1280px] gap-8 px-5 py-14 sm:px-10 md:grid-cols-[220px_minmax(0,1fr)] md:gap-16 lg:px-20 lg:py-16">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">About</p>
+                <h2 id="about-heading" className="mt-3 font-display text-3xl leading-tight text-ink">
+                  {site.ownerName}
+                </h2>
+                {site.location && (
+                  <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">
+                    {site.location}
+                  </p>
+                )}
+              </div>
+              <div className="min-w-0 space-y-6">
+                <div className="editorial-copy max-w-[68ch]">
+                  <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>
+                    {site.bioMd}
+                  </Markdown>
+                </div>
+                {site.skills.length > 0 && (
+                  <ul aria-label="Core skills" className="flex flex-wrap gap-1.5">
+                    {site.skills.map((skill) => (
+                      <li
+                        key={skill}
+                        className="border border-rule px-2.5 py-1 font-mono text-[8.5px] uppercase tracking-[0.12em] text-secondary"
+                      >
+                        {skill}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* 02 — Selected work */}
         <section id="work" aria-labelledby="work-heading" className="border-b border-rule">
@@ -250,21 +289,19 @@ export default async function HomePage() {
         </section>
 
         {/* 04 — Writing */}
-        <section aria-labelledby="writing-heading" className="border-b border-rule">
-          <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-10 lg:px-20 lg:py-20">
-            <div className="flex flex-wrap items-baseline justify-between gap-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">04 — Writing</p>
-              {posts.length > 0 && (
+        {posts.length > 0 && (
+          <section aria-labelledby="writing-heading" className="border-b border-rule">
+            <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-10 lg:px-20 lg:py-20">
+              <div className="flex flex-wrap items-baseline justify-between gap-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">04 — Writing</p>
                 <Link href="/writing" className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink hover:text-accent">
                   All notes ({posts.length}) →
                 </Link>
-              )}
-            </div>
-            <h2 id="writing-heading" className="mt-6 font-display text-[clamp(2.4rem,4.4vw,3.4rem)] leading-none text-ink">
-              Notes, when they&rsquo;re ready.
-            </h2>
+              </div>
+              <h2 id="writing-heading" className="mt-6 font-display text-[clamp(2.4rem,4.4vw,3.4rem)] leading-none text-ink">
+                Engineering notes.
+              </h2>
 
-            {posts.length > 0 ? (
               <ul className="mt-10 divide-y divide-rule border-y border-rule">
                 {posts.slice(0, 4).map((post) => (
                   <li key={post.id}>
@@ -282,29 +319,19 @@ export default async function HomePage() {
                   </li>
                 ))}
               </ul>
-            ) : (
-              <div className="mt-10 border border-rule bg-surface p-8">
-                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">0 published</p>
-                <p className="mt-3 font-display text-2xl italic text-secondary">
-                  The first note is still in draft.
-                </p>
-                <p className="mt-2 max-w-prose text-sm text-secondary">
-                  Long-form notes on forecasting, agent tooling and infrastructure will land here.
-                </p>
-              </div>
-            )}
-          </div>
-        </section>
+            </div>
+          </section>
+        )}
 
-        {/* 05 — Contact */}
+        {/* Contact */}
         <section aria-labelledby="contact-heading">
           <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-16 sm:px-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-end lg:px-20 lg:py-24">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">05 — Contact</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
+                {posts.length > 0 ? '05 — Contact' : '04 — Contact'}
+              </p>
               <h2 id="contact-heading" className="mt-6 font-display text-[clamp(2.6rem,5vw,4rem)] leading-[0.98] text-ink">
-                Let&rsquo;s build something
-                <br />
-                that holds up.
+                Let&rsquo;s build together.
               </h2>
             </div>
             <div className="flex flex-col items-start gap-4 md:items-end">

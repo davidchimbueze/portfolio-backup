@@ -1,9 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { useMemo, useState } from 'react';
 import type { AdminProjectDTO, ProjectVisibility } from '@portfolio/shared';
 import { projectCompleteness } from '@/lib/completeness';
 import { VisibilityToggle } from './VisibilityToggle';
+
+const PAGE_SIZE = 8;
 
 interface AdminRepoTableProps {
   projects: AdminProjectDTO[];
@@ -22,6 +25,25 @@ export function AdminRepoTable({
   onDownloadLatest,
   onDeleteProject,
 }: AdminRepoTableProps) {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return projects;
+    return projects.filter(
+      (p) =>
+        p.title.toLowerCase().includes(needle) ||
+        (p.githubFullName ?? '').toLowerCase().includes(needle) ||
+        p.category.toLowerCase().includes(needle)
+    );
+  }, [projects, query]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const startIdx = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
   if (projects.length === 0) {
     return (
       <p className="border border-dashed border-console-line px-6 py-10 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-console-dim">
@@ -31,25 +53,52 @@ export function AdminRepoTable({
   }
 
   return (
-    <div className="overflow-x-auto border border-console-line bg-console">
-      <table className="w-full min-w-[980px] border-collapse text-left">
-        <thead>
-          <tr className="border-b border-console-line">
-            {['Project', 'Visibility', 'Completeness', 'Branches', 'Last backup', 'Actions'].map((h, i) => (
-              <th
-                key={h}
-                scope="col"
-                className={`px-4 py-3 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-console-dim ${
-                  i === 5 ? 'text-right' : ''
-                }`}
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {projects.map((project) => {
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Filter repositories by title, repo, or category…"
+          aria-label="Filter repositories"
+          className="w-full max-w-sm rounded border border-console-line bg-console-input px-3 py-1.5 font-mono text-xs text-console-text placeholder:text-console-dim"
+        />
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-console-dim">
+          {filtered.length === 0
+            ? '0 matches'
+            : `Showing ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+        </p>
+      </div>
+
+      <div className="overflow-x-auto border border-console-line bg-console">
+        <table className="w-full min-w-[980px] border-collapse text-left">
+          <thead>
+            <tr className="border-b border-console-line">
+              {['Project', 'Visibility', 'Completeness', 'Branches', 'Last backup', 'Actions'].map((h, i) => (
+                <th
+                  key={h}
+                  scope="col"
+                  className={`px-4 py-3 font-mono text-[8.5px] font-medium uppercase tracking-[0.16em] text-console-dim ${
+                    i === 5 ? 'text-right' : ''
+                  }`}
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {pageItems.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center font-mono text-xs text-console-dim">
+                  No repositories match &ldquo;{query.trim()}&rdquo;.
+                </td>
+              </tr>
+            ) : (
+              pageItems.map((project) => {
             const snap = project.latestSnapshot;
             const isBusy = busyId === project.id;
             const { score } = projectCompleteness(project);
@@ -148,9 +197,52 @@ export function AdminRepoTable({
                 </td>
               </tr>
             );
-          })}
-        </tbody>
-      </table>
+          })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {totalPages > 1 && (
+        <nav aria-label="Repositories pagination" className="flex flex-wrap items-center justify-between gap-3 pt-1 font-mono text-[11px]">
+          <span className="text-console-dim">
+            Page {currentPage} of {totalPages}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded border border-console-line px-2.5 py-1 text-console-muted transition-colors hover:border-emerald/50 hover:text-console-text disabled:opacity-40"
+            >
+              Previous
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-current={n === currentPage ? 'page' : undefined}
+                onClick={() => setPage(n)}
+                className={`rounded border px-2.5 py-1 transition-colors ${
+                  n === currentPage
+                    ? 'border-emerald bg-emerald/15 text-emerald'
+                    : 'border-console-line text-console-muted hover:border-emerald/50 hover:text-console-text'
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="rounded border border-console-line px-2.5 py-1 text-console-muted transition-colors hover:border-emerald/50 hover:text-console-text disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

@@ -37,6 +37,7 @@ export const contactLinkSchema = z.object({
 export const updateSiteSettingsSchema = z.object({
   ownerName: z.string().min(1).max(120),
   headline: z.string().min(1).max(200),
+  heroTitle: z.string().max(160).optional(),
   tagline: z.string().max(300).optional(),
   bioMd: z.string().max(10_000),
   location: z.string().max(120).optional(),
@@ -202,6 +203,25 @@ export const presignMediaSchema = z.object({
 export const confirmMediaSchema = presignMediaSchema.extend({
   assetId: z.string().uuid(),
   objectKey: z.string().min(1),
+});
+
+export const importGitHubMediaSchema = z.object({
+  path: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine(
+      (p) => !p.startsWith('/') && !p.includes('..') && !p.includes('\\'),
+      'Invalid repository file path'
+    ),
+  branch: z.string().trim().min(1).max(200).optional(),
+  altText: z.string().max(300).default(''),
+  caption: z.string().max(300).default(''),
+  role: z.enum(['cover', 'gallery', 'architecture']).default('gallery'),
+  isPublicCover: z.boolean().default(false),
+  fitMode: mediaFitModeSchema.default('auto'),
+  frameBg: mediaFrameBgSchema.default('auto'),
 });
 
 /** Project media can only be reclassified among the three project-level roles. */

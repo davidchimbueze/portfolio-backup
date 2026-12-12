@@ -39,6 +39,7 @@ export const siteSettings = pgTable(
     id: integer('id').primaryKey().default(1),
     ownerName: text('owner_name').notNull().default('Portfolio Owner'),
     headline: text('headline').notNull().default('Software Engineer'),
+    heroTitle: text('hero_title').notNull().default('Intelligence, built for the real world.'),
     tagline: text('tagline').notNull().default(''),
     bioMd: text('bio_md').notNull().default(''),
     location: text('location').notNull().default(''),
