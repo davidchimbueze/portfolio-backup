@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ContactTrigger } from '@/components/ContactTrigger';
+import { MediaFrame } from '@/components/MediaFrame';
 import { ProjectIndex } from '@/components/ProjectIndex';
-import { ProjectPlate } from '@/components/ProjectPlate';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { fetchPublicManifest } from '@/lib/api';
@@ -199,19 +199,8 @@ export default async function HomePage() {
                     </Link>
                   </div>
 
-                  <Link href={`/projects/${featured.slug}`} className="group block">
-                    {featured.coverMedia ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={featured.coverMedia.url}
-                        alt={featured.coverMedia.altText || `${featured.title} cover`}
-                        className="block h-auto w-full"
-                      />
-                    ) : (
-                      <div className="aspect-[600/420] w-full overflow-hidden">
-                        <ProjectPlate project={featured} />
-                      </div>
-                    )}
+                  <Link href={`/projects/${featured.slug}`} className="group flex flex-col lg:self-center">
+                    <MediaFrame media={featured.coverMedia} project={featured} slot="featured" hoverZoom />
                     <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
                       {featured.coverMedia?.caption || (featured.coverMedia ? featured.title : 'Schematic — not live data')}
                     </p>
@@ -342,18 +331,7 @@ function ProjectCard({ project, index }: { project: PublicProjectDTO; index: num
   return (
     <article className="flex flex-col">
       <Link href={`/projects/${project.slug}`} className="group block">
-        {project.coverMedia ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={project.coverMedia.url}
-            alt={project.coverMedia.altText || `${project.title} cover`}
-            className="block h-auto w-full"
-          />
-        ) : (
-          <div className="aspect-[3/2] w-full overflow-hidden">
-            <ProjectPlate project={project} />
-          </div>
-        )}
+        <MediaFrame media={project.coverMedia} project={project} slot="grid" hoverZoom />
       </Link>
       <div className="mt-auto">
         <p className="mt-4 font-mono text-[8.5px] uppercase tracking-[0.16em] text-accent">

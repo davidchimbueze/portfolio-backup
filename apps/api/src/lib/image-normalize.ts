@@ -13,6 +13,8 @@ interface NormalizeResult {
   changed: boolean;
   width: number;
   height: number;
+  outputWidth: number;
+  outputHeight: number;
   bytesBefore: number;
   bytesAfter: number;
 }
@@ -50,23 +52,53 @@ export async function normalizeImageBuffer(
   const contentType = MIME_BY_FORMAT[format] ?? 'application/octet-stream';
 
   if (format === 'svg') {
-    return { buffer: input, contentType, changed: false, width, height, bytesBefore: input.length, bytesAfter: input.length };
+    return {
+      buffer: input,
+      contentType,
+      changed: false,
+      width,
+      height,
+      outputWidth: width,
+      outputHeight: height,
+      bytesBefore: input.length,
+      bytesAfter: input.length,
+    };
   }
 
   const withinBounds = width > 0 && height > 0 && width <= maxEdge && height <= maxEdge;
   if (withinBounds && input.length <= skipBytes) {
-    return { buffer: input, contentType, changed: false, width, height, bytesBefore: input.length, bytesAfter: input.length };
+    return {
+      buffer: input,
+      contentType,
+      changed: false,
+      width,
+      height,
+      outputWidth: width,
+      outputHeight: height,
+      bytesBefore: input.length,
+      bytesAfter: input.length,
+    };
   }
 
-  const output = await sharp(input)
+  const { data: output, info } = await sharp(input)
     .rotate()
     .resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true })
     .webp({ quality })
-    .toBuffer();
+    .toBuffer({ resolveWithObject: true });
 
   // A re-encode that grows a file already inside the pixel bounds is not worth it.
   if (withinBounds && output.length >= input.length) {
-    return { buffer: input, contentType, changed: false, width, height, bytesBefore: input.length, bytesAfter: input.length };
+    return {
+      buffer: input,
+      contentType,
+      changed: false,
+      width,
+      height,
+      outputWidth: width,
+      outputHeight: height,
+      bytesBefore: input.length,
+      bytesAfter: input.length,
+    };
   }
 
   return {
@@ -75,6 +107,8 @@ export async function normalizeImageBuffer(
     changed: true,
     width,
     height,
+    outputWidth: info.width,
+    outputHeight: info.height,
     bytesBefore: input.length,
     bytesAfter: output.length,
   };

@@ -32,6 +32,8 @@ import {
   type AvailabilityStatus,
   type BackupSnapshotDTO,
   type MediaAssetDTO,
+  type MediaFitMode,
+  type MediaFrameBg,
   type MediaRole,
   type PostKind,
   type ProjectMetricDTO,
@@ -95,6 +97,10 @@ function mapMedia(row: typeof mediaAssets.$inferSelect, storage: StorageClient):
     publicObjectKey: row.publicObjectKey,
     publicUrl: row.publicObjectKey ? storage.getPublicUrl(row.publicObjectKey) : null,
     isPublicCover: row.isPublicCover,
+    width: row.width ?? null,
+    height: row.height ?? null,
+    fitMode: (row.fitMode as MediaFitMode) ?? 'auto',
+    frameBg: (row.frameBg as MediaFrameBg) ?? 'auto',
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -977,6 +983,8 @@ export async function registerAdminRoutes(
     // stored metadata matches the bytes the site will serve.
     let storedMimeType: string = parsed.data.mimeType;
     let storedSizeBytes: number = parsed.data.sizeBytes;
+    let storedWidth: number | null = parsed.data.width ?? null;
+    let storedHeight: number | null = parsed.data.height ?? null;
     if (storedMimeType.startsWith('image/') && storedMimeType !== 'image/svg+xml') {
       const normalized = await normalizeStoredImage(
         storage,
@@ -987,6 +995,10 @@ export async function registerAdminRoutes(
       if (normalized) {
         storedMimeType = normalized.contentType;
         storedSizeBytes = normalized.bytes;
+        if (normalized.width > 0 && normalized.height > 0) {
+          storedWidth = normalized.width;
+          storedHeight = normalized.height;
+        }
       }
     }
 
@@ -1015,6 +1027,10 @@ export async function registerAdminRoutes(
         privateObjectKey: parsed.data.objectKey,
         publicObjectKey: publicKey,
         isPublicCover: parsed.data.isPublicCover,
+        width: storedWidth,
+        height: storedHeight,
+        fitMode: parsed.data.fitMode,
+        frameBg: parsed.data.frameBg,
       })
       .returning();
 

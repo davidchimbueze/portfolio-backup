@@ -5,7 +5,7 @@ import Markdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 import { DEFAULT_PROJECT_CATEGORY } from '@portfolio/shared';
-import { ProjectPlate } from '@/components/ProjectPlate';
+import { MediaFrame } from '@/components/MediaFrame';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { fetchPublicManifest } from '@/lib/api';
@@ -144,7 +144,7 @@ export default async function ProjectDetailPage({
             </div>
 
             <div className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-10 lg:px-20">
-              <figure className="w-full overflow-hidden border border-rule">
+              <figure className="w-full">
                 {project.coverMedia ? (
                   <a
                     href={project.coverMedia.url}
@@ -153,21 +153,10 @@ export default async function ProjectDetailPage({
                     className="block w-full"
                     title="Open full-resolution image"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={project.coverMedia.url}
-                      alt={project.coverMedia.altText || `${project.title} cover`}
-                      className={
-                        project.coverMedia.mimeType === 'image/svg+xml'
-                          ? 'mx-auto block h-auto w-full'
-                          : 'mx-auto block h-auto max-w-full'
-                      }
-                    />
+                    <MediaFrame media={project.coverMedia} project={project} slot="hero" />
                   </a>
                 ) : (
-                  <div className="aspect-[1280/620] w-full">
-                    <ProjectPlate project={project} />
-                  </div>
+                  <MediaFrame media={null} project={project} slot="hero" />
                 )}
               </figure>
               <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
@@ -351,19 +340,10 @@ export default async function ProjectDetailPage({
                           href={asset.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="block w-full overflow-hidden border border-rule"
+                          className="block w-full"
                           title="Open full-resolution image"
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={asset.url}
-                            alt={asset.altText || asset.filename}
-                            className={
-                              asset.mimeType === 'image/svg+xml'
-                                ? 'mx-auto block h-auto w-full'
-                                : 'mx-auto block h-auto max-w-full'
-                            }
-                          />
+                          <MediaFrame media={asset} slot="gallery" altFallback={asset.altText || asset.filename} />
                         </a>
                       ) : (
                         <a

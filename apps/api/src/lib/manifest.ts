@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type {
   AvailabilityStatus,
+  MediaFitMode,
+  MediaFrameBg,
   MediaRole,
   ProjectMetricDTO,
   ProjectSectionDTO,
@@ -47,6 +49,10 @@ export function buildPublicProjectFromRows(
       role: (a.role as MediaRole) ?? 'gallery',
       url: storage.getPublicUrl(a.publicObjectKey!),
       isPublicCover: a.isPublicCover,
+      width: a.width ?? null,
+      height: a.height ?? null,
+      fitMode: (a.fitMode as MediaFitMode) ?? 'auto',
+      frameBg: (a.frameBg as MediaFrameBg) ?? 'auto',
     }));
 
   const coverMedia = publicMedia.find((m) => m.isPublicCover) ?? publicMedia[0] ?? null;

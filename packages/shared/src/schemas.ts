@@ -176,6 +176,15 @@ export const createPostSchema = z.object({
 
 export const updatePostSchema = createPostSchema.partial();
 
+export const mediaFitModeSchema = z.enum(['auto', 'cover', 'contain', 'natural']);
+export const mediaFrameBgSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^(auto|surface|white|dark|#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})$/,
+    'Must be auto, surface, white, dark, or a hex color'
+  );
+
 export const presignMediaSchema = z.object({
   filename: z.string().min(1).max(255),
   mimeType: z.enum(ALLOWED_MEDIA_MIME_TYPES),
@@ -184,6 +193,10 @@ export const presignMediaSchema = z.object({
   caption: z.string().max(300).default(''),
   role: z.enum(['cover', 'gallery', 'architecture', 'avatar', 'resume', 'og']).default('gallery'),
   isPublicCover: z.boolean().default(false),
+  width: z.number().int().min(1).max(20_000).nullable().optional(),
+  height: z.number().int().min(1).max(20_000).nullable().optional(),
+  fitMode: mediaFitModeSchema.default('auto'),
+  frameBg: mediaFrameBgSchema.default('auto'),
 });
 
 export const confirmMediaSchema = presignMediaSchema.extend({
@@ -201,6 +214,10 @@ export const updateMediaSchema = z.object({
   role: projectMediaRoleSchema.optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   isPublicCover: z.boolean().optional(),
+  width: z.number().int().min(1).max(20_000).nullable().optional(),
+  height: z.number().int().min(1).max(20_000).nullable().optional(),
+  fitMode: mediaFitModeSchema.optional(),
+  frameBg: mediaFrameBgSchema.optional(),
 });
 
 export const reorderMediaSchema = z.object({

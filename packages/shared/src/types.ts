@@ -7,6 +7,8 @@ export type PublishState = 'draft' | 'published';
 export type ProjectSource = 'github' | 'manual';
 export type SectionKind = 'problem' | 'approach' | 'architecture' | 'outcome' | 'custom';
 export type MediaRole = 'cover' | 'gallery' | 'architecture' | 'avatar' | 'resume' | 'og';
+export type MediaFitMode = 'auto' | 'cover' | 'contain' | 'natural';
+export type MediaFrameBg = 'auto' | 'surface' | 'white' | 'dark' | (string & {});
 
 export interface ContactLinkDTO {
   label: string;
@@ -59,6 +61,10 @@ export interface PublicMediaDTO {
   role: MediaRole;
   url: string;
   isPublicCover: boolean;
+  width?: number | null;
+  height?: number | null;
+  fitMode?: MediaFitMode;
+  frameBg?: MediaFrameBg;
 }
 
 export interface PublicRepoFactsDTO {
@@ -143,6 +149,10 @@ export interface MediaAssetDTO {
   publicObjectKey: string | null;
   publicUrl: string | null;
   isPublicCover: boolean;
+  width: number | null;
+  height: number | null;
+  fitMode: MediaFitMode;
+  frameBg: MediaFrameBg;
   createdAt: string;
 }
 

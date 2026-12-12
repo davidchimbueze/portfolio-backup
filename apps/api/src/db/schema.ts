@@ -228,6 +228,10 @@ export const mediaAssets = pgTable(
     privateObjectKey: text('private_object_key').notNull(),
     publicObjectKey: text('public_object_key'),
     isPublicCover: boolean('is_public_cover').notNull().default(false),
+    width: integer('width'),
+    height: integer('height'),
+    fitMode: text('fit_mode').notNull().default('auto'),
+    frameBg: text('frame_bg').notNull().default('auto'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('media_assets_project_idx').on(table.projectId)]

@@ -8,6 +8,7 @@ import {
   isProjectCategory,
   PROJECT_CATEGORIES,
   type AdminProjectDetailDTO,
+  type MediaFitMode,
   type MediaRole,
   type ProjectMetricDTO,
   type ProjectSectionDTO,
@@ -54,6 +55,8 @@ export default function AdminProjectEditorPage() {
   const [altText, setAltText] = useState('');
   const [caption, setCaption] = useState('');
   const [mediaRole, setMediaRole] = useState<MediaRole>('cover');
+  const [mediaFitMode, setMediaFitMode] = useState<MediaFitMode>('auto');
+  const [mediaFrameBg, setMediaFrameBg] = useState<string>('auto');
   const [isPublicCover, setIsPublicCover] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -203,11 +206,31 @@ export default function AdminProjectEditorPage() {
     }
   };
 
+  const readImageDimensions = (file: File): Promise<{ width: number; height: number } | null> => {
+    if (!file.type.startsWith('image/')) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        URL.revokeObjectURL(url);
+        resolve(w > 0 && h > 0 ? { width: w, height: h } : null);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      img.src = url;
+    });
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
     try {
+      const dims = await readImageDimensions(file);
       const presign = await apiProxyFetch<{ uploadUrl: string; objectKey: string; assetId: string }>(
         `admin/projects/${id}/media/presign`,
         {
@@ -220,6 +243,10 @@ export default function AdminProjectEditorPage() {
             caption,
             role: mediaRole,
             isPublicCover,
+            width: dims?.width ?? null,
+            height: dims?.height ?? null,
+            fitMode: mediaFitMode,
+            frameBg: mediaFrameBg,
           }),
         }
       );
@@ -243,10 +270,16 @@ export default function AdminProjectEditorPage() {
           caption,
           role: mediaRole,
           isPublicCover,
+          width: dims?.width ?? null,
+          height: dims?.height ?? null,
+          fitMode: mediaFitMode,
+          frameBg: mediaFrameBg,
         }),
       });
       setAltText('');
       setCaption('');
+      setMediaFitMode('auto');
+      setMediaFrameBg('auto');
       setStatusMsg('Media uploaded.');
       await loadDetail();
     } catch (err) {
@@ -547,13 +580,25 @@ export default function AdminProjectEditorPage() {
       {/* Media Manager */}
       <section className="space-y-4 rounded-lg border border-console-line bg-console p-6">
         <h2 className="text-base font-semibold text-console-text">Project Media</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <input value={altText} onChange={(e) => setAltText(e.target.value)} placeholder="Alt text (required)" className="rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
           <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption (optional)" className="rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text" />
-          <select value={mediaRole} onChange={(e) => setMediaRole(e.target.value as MediaRole)} className="rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text">
+          <select value={mediaRole} onChange={(e) => setMediaRole(e.target.value as MediaRole)} aria-label="Media role" className="rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text">
             <option value="cover">cover</option>
             <option value="gallery">gallery</option>
             <option value="architecture">architecture</option>
+          </select>
+          <select value={mediaFitMode} onChange={(e) => setMediaFitMode(e.target.value as MediaFitMode)} aria-label="Fit mode" className="rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text">
+            <option value="auto">fit: auto</option>
+            <option value="cover">fit: cover</option>
+            <option value="contain">fit: contain</option>
+            <option value="natural">fit: natural</option>
+          </select>
+          <select value={mediaFrameBg} onChange={(e) => setMediaFrameBg(e.target.value)} aria-label="Frame backdrop" className="rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text">
+            <option value="auto">bg: auto</option>
+            <option value="surface">bg: surface</option>
+            <option value="white">bg: white</option>
+            <option value="dark">bg: dark</option>
           </select>
         </div>
         <div className="flex flex-wrap items-center gap-4">
@@ -569,15 +614,52 @@ export default function AdminProjectEditorPage() {
         </div>
         <ul className="divide-y divide-console-line text-sm">
           {detail.mediaAssets.map((a) => (
-            <li key={a.id} className="flex items-center justify-between py-2 font-mono text-xs text-console-muted">
-              <span>{a.filename} · {a.role} · {a.altText || 'no alt text'}</span>
-              <button
-                type="button"
-                onClick={() => apiProxyFetch(`admin/media/${a.id}`, { method: 'DELETE' }).then(loadDetail)}
-                className="text-danger hover:underline"
-              >
-                Delete
-              </button>
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 font-mono text-xs text-console-muted">
+              <span>
+                {a.filename} · {a.role}
+                {a.width && a.height ? ` · ${a.width}×${a.height}` : ''} · {a.altText || 'no alt text'}
+              </span>
+              <div className="flex items-center gap-2">
+                <select
+                  value={a.fitMode ?? 'auto'}
+                  aria-label={`Fit mode for ${a.filename}`}
+                  onChange={(e) =>
+                    apiProxyFetch(`admin/projects/${id}/media/${a.id}`, {
+                      method: 'PATCH',
+                      body: JSON.stringify({ fitMode: e.target.value }),
+                    }).then(loadDetail)
+                  }
+                  className="rounded border border-console-line bg-console-input px-2 py-1 text-[11px] text-console-text"
+                >
+                  <option value="auto">fit: auto</option>
+                  <option value="cover">fit: cover</option>
+                  <option value="contain">fit: contain</option>
+                  <option value="natural">fit: natural</option>
+                </select>
+                <select
+                  value={a.frameBg ?? 'auto'}
+                  aria-label={`Frame backdrop for ${a.filename}`}
+                  onChange={(e) =>
+                    apiProxyFetch(`admin/projects/${id}/media/${a.id}`, {
+                      method: 'PATCH',
+                      body: JSON.stringify({ frameBg: e.target.value }),
+                    }).then(loadDetail)
+                  }
+                  className="rounded border border-console-line bg-console-input px-2 py-1 text-[11px] text-console-text"
+                >
+                  <option value="auto">bg: auto</option>
+                  <option value="surface">bg: surface</option>
+                  <option value="white">bg: white</option>
+                  <option value="dark">bg: dark</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => apiProxyFetch(`admin/media/${a.id}`, { method: 'DELETE' }).then(loadDetail)}
+                  className="text-danger hover:underline"
+                >
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>

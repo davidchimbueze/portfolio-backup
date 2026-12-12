@@ -5,6 +5,8 @@ interface NormalizedObject {
   bytesBefore: number;
   bytes: number;
   contentType: string;
+  width: number;
+  height: number;
 }
 
 /**
@@ -60,5 +62,7 @@ export async function normalizeStoredImage(
     bytesBefore: result.bytesBefore,
     bytes: result.bytesAfter,
     contentType: result.contentType,
+    width: result.outputWidth,
+    height: result.outputHeight,
   };
 }
