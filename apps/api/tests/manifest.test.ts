@@ -10,7 +10,7 @@ import {
   repoMetadata,
   siteSettings,
 } from '../src/db/schema.js';
-import { buildPublicManifest } from '../src/lib/manifest.js';
+import { buildPublicManifest, buildPublicProjectFromRows } from '../src/lib/manifest.js';
 import type { StorageClient } from '../src/lib/s3.js';
 
 type Row = Record<string, unknown>;
@@ -136,5 +136,64 @@ describe('public manifest publish gate', () => {
     );
 
     expect(manifest.projects).toEqual([]);
+  });
+
+  it('serializes media display framing metadata and excludes unpublished media', () => {
+    const dto = buildPublicProjectFromRows(
+      projectRow({ id: 'p1', slug: 'p1', publishState: 'published' }) as typeof projects.$inferSelect,
+      [
+        {
+          id: 'm1',
+          projectId: 'p1',
+          filename: 'arch.svg',
+          mimeType: 'image/svg+xml',
+          sizeBytes: 1024,
+          altText: 'Architecture',
+          caption: 'System diagram',
+          role: 'architecture',
+          sortOrder: 0,
+          privateObjectKey: 'private-media/p1/m1',
+          publicObjectKey: 'public-media/p1/m1',
+          isPublicCover: true,
+          width: 1400,
+          height: 540,
+          fitMode: 'contain',
+          frameBg: '#0B1528',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+        },
+        {
+          id: 'm2',
+          projectId: 'p1',
+          filename: 'draft-only.png',
+          mimeType: 'image/png',
+          sizeBytes: 512,
+          altText: '',
+          caption: '',
+          role: 'gallery',
+          sortOrder: 1,
+          privateObjectKey: 'private-media/p1/m2',
+          publicObjectKey: null,
+          isPublicCover: false,
+          width: 800,
+          height: 600,
+          fitMode: 'auto',
+          frameBg: 'auto',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+        },
+      ],
+      [],
+      [],
+      undefined,
+      storage
+    );
+
+    expect(dto.media).toHaveLength(1);
+    expect(dto.coverMedia).toMatchObject({
+      id: 'm1',
+      width: 1400,
+      height: 540,
+      fitMode: 'contain',
+      frameBg: '#0B1528',
+    });
   });
 });

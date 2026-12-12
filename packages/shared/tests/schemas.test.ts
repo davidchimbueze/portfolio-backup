@@ -108,4 +108,25 @@ describe('shared schemas', () => {
     expect(() => revalidatePayloadSchema.parse({ paths: ['//evil.example'] })).toThrow();
     expect(() => revalidatePayloadSchema.parse({ paths: ['no-slash'] })).toThrow();
   });
+
+  it('defaults and validates media display framing metadata', () => {
+    const presigned = presignMediaSchema.parse({
+      filename: 'diagram.svg',
+      mimeType: 'image/svg+xml',
+      sizeBytes: 2048,
+    });
+    expect(presigned.fitMode).toBe('auto');
+    expect(presigned.frameBg).toBe('auto');
+
+    const updated = updateMediaSchema.parse({
+      width: 1200,
+      height: 600,
+      fitMode: 'contain',
+      frameBg: '#0B1528',
+    });
+    expect(updated.fitMode).toBe('contain');
+    expect(updated.frameBg).toBe('#0B1528');
+    expect(() => updateMediaSchema.parse({ fitMode: 'stretch' })).toThrow();
+    expect(() => updateMediaSchema.parse({ frameBg: 'red' })).toThrow();
+  });
 });

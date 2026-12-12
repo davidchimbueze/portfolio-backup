@@ -183,6 +183,9 @@ Index: `snapshot_refs_snapshot_idx`.
 | `private_object_key` | text | Original |
 | `public_object_key` | text | Published copy |
 | `is_public_cover` | boolean | |
+| `width`, `height` | integer | Intrinsic pixel dimensions (nullable) |
+| `fit_mode` | text | `auto` / `cover` / `contain` / `natural` (default `auto`) |
+| `frame_bg` | text | `auto` / `surface` / `white` / `dark` / `#hex` (default `auto`) |
 | `created_at` | timestamptz | |
 
 Index: `media_assets_project_idx`.
@@ -201,6 +204,7 @@ Index: `media_assets_project_idx`.
 | `0008_project_categories.sql` | Category field |
 | `0009_normalize_experiment_category.sql` | Category normalization |
 | `0010_post_notices.sql` | `kind` and `notice_enabled` |
+| `0011_media_display_metadata.sql` | `width`, `height`, `fit_mode`, and `frame_bg` on `media_assets` |
 
 Run with:
 

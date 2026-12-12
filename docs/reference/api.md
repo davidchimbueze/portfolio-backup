@@ -86,7 +86,7 @@ The installation ID is discovered automatically and stored in `owner_auth`.
 | --- | --- | --- |
 | POST | `/api/admin/projects/:id/media/presign` | Presigned upload |
 | POST | `/api/admin/projects/:id/media` | Confirm upload |
-| PATCH | `/api/admin/projects/:id/media/:assetId` | Alt text, caption, role, cover flag |
+| PATCH | `/api/admin/projects/:id/media/:assetId` | Alt text, caption, role, cover flag, `fitMode`, `frameBg`, `width`, `height` |
 | PUT | `/api/admin/projects/:id/media/order` | Reorder assets |
 | DELETE | `/api/admin/media/:assetId` | Delete an asset |
 | GET | `/api/admin/media` | Media library |

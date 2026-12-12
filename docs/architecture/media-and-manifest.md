@@ -46,6 +46,7 @@ Two layers keep the site fast:
 - Encodes WebP at quality 82.
 - Never fails the upload; if normalisation fails, the original stays usable.
 - Leaves SVG and other vector formats untouched.
+- Records post-resize `outputWidth` and `outputHeight` alongside browser-measured dimensions.
 
 Existing images can be normalised in place:
 
@@ -54,6 +55,14 @@ npm run media:normalize --workspace=apps/api            # dry run
 npm run media:normalize --workspace=apps/api -- --apply  # write
 npm run media:normalize --workspace=apps/api -- --apply --kind avatar
 ```
+
+## Slot framing (`<MediaFrame />`)
+
+`media_assets` stores optional `width`, `height`, `fit_mode` (`auto` | `cover` | `contain` | `natural`), and `frame_bg` (`auto` | `surface` | `white` | `dark` | `#hex`). When `fit_mode` is `auto`, `<MediaFrame />` adapts to the layout slot using stored or browser-measured image dimensions:
+
+- **`featured` (home):** Hugs SVGs, `architecture` diagrams, and extreme-aspect assets (`natural`) so no dead letterbox space appears; fills standard covers with `cover`.
+- **`grid` (3-column cards):** Enforces a uniform `aspect-[3/2]` frame; switches SVGs, `architecture` diagrams, and wide banners (`ratio > 1.85` or `< 0.8`) to `contain` so nothing is cropped.
+- **`hero` / `gallery` (case studies):** Defaults to `natural` uncropped rendering unless overridden in Admin.
 
 ## The public manifest
 
