@@ -35,9 +35,10 @@ This is the documentation index for the Portfolio & Project Backup system. The p
 ### "I want to reuse or extend it"
 
 1. [Make it yours](reuse/make-it-yours.md)
-2. [Extending](reuse/extending.md)
-3. [API reference](reference/api.md)
-4. [CLI reference](reference/cli.md)
+2. [Extracting the GitHub Backup System](reuse/extract-backup-system.md)
+3. [Extending](reuse/extending.md)
+4. [API reference](reference/api.md)
+5. [CLI reference](reference/cli.md)
 
 ## How the docs are organised
 
