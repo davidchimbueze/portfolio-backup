@@ -200,21 +200,18 @@ export default async function HomePage() {
                   </div>
 
                   <Link href={`/projects/${featured.slug}`} className="group block">
-                    <div className="aspect-[600/420] overflow-hidden border border-rule">
-                      {featured.coverMedia ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={featured.coverMedia.url}
-                          alt={featured.coverMedia.altText || `${featured.title} cover`}
-                          className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.015]"
-                        />
-                      ) : (
-                        <ProjectPlate
-                          project={featured}
-                          className="transition-transform duration-500 group-hover:scale-[1.015]"
-                        />
-                      )}
-                    </div>
+                    {featured.coverMedia ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={featured.coverMedia.url}
+                        alt={featured.coverMedia.altText || `${featured.title} cover`}
+                        className="block h-auto w-full"
+                      />
+                    ) : (
+                      <div className="aspect-[600/420] w-full overflow-hidden">
+                        <ProjectPlate project={featured} />
+                      </div>
+                    )}
                     <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
                       {featured.coverMedia?.caption || (featured.coverMedia ? featured.title : 'Schematic — not live data')}
                     </p>
@@ -345,42 +342,44 @@ function ProjectCard({ project, index }: { project: PublicProjectDTO; index: num
   return (
     <article className="flex flex-col">
       <Link href={`/projects/${project.slug}`} className="group block">
-        <div className="aspect-[3/2] overflow-hidden border border-rule">
-          {project.coverMedia ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={project.coverMedia.url}
-              alt={project.coverMedia.altText || `${project.title} cover`}
-              className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
-            />
-          ) : (
-            <ProjectPlate project={project} className="transition-transform duration-500 group-hover:scale-[1.02]" />
-          )}
-        </div>
+        {project.coverMedia ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={project.coverMedia.url}
+            alt={project.coverMedia.altText || `${project.title} cover`}
+            className="block h-auto w-full"
+          />
+        ) : (
+          <div className="aspect-[3/2] w-full overflow-hidden">
+            <ProjectPlate project={project} />
+          </div>
+        )}
       </Link>
-      <p className="mt-4 font-mono text-[8.5px] uppercase tracking-[0.16em] text-accent">
-        {String(index).padStart(2, '0')} / {project.category || DEFAULT_PROJECT_CATEGORY}
-      </p>
-      <h3 className="mt-2 font-display text-2xl leading-tight text-ink">
-        <Link href={`/projects/${project.slug}`} className="transition-colors hover:text-accent">
-          {project.title}
-        </Link>
-      </h3>
-      <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-secondary">
-        {project.tagline || project.summary || 'Case study in progress.'}
-      </p>
-      {project.techStack.length > 0 && (
-        <ul aria-label="Technologies used" className="mt-4 flex flex-wrap gap-1.5">
-          {project.techStack.slice(0, 4).map((tech) => (
-            <li
-              key={tech}
-              className="border border-rule px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-secondary"
-            >
-              {tech}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="mt-auto">
+        <p className="mt-4 font-mono text-[8.5px] uppercase tracking-[0.16em] text-accent">
+          {String(index).padStart(2, '0')} / {project.category || DEFAULT_PROJECT_CATEGORY}
+        </p>
+        <h3 className="mt-2 font-display text-2xl leading-tight text-ink">
+          <Link href={`/projects/${project.slug}`} className="transition-colors hover:text-accent">
+            {project.title}
+          </Link>
+        </h3>
+        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-secondary">
+          {project.tagline || project.summary || 'Case study in progress.'}
+        </p>
+        {project.techStack.length > 0 && (
+          <ul aria-label="Technologies used" className="mt-4 flex flex-wrap gap-1.5">
+            {project.techStack.slice(0, 4).map((tech) => (
+              <li
+                key={tech}
+                className="border border-rule px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-secondary"
+              >
+                {tech}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </article>
   );
 }
