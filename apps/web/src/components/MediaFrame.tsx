@@ -39,9 +39,15 @@ function resolveFitMode(
   const isVectorOrArch = media.mimeType === 'image/svg+xml' || media.role === 'architecture';
   const ratio = dims && dims.w > 0 && dims.h > 0 ? dims.w / dims.h : null;
   const isExtremeRatio = ratio !== null && (ratio > 1.85 || ratio < 0.8);
+  const isSquareIcon =
+    media.mimeType === 'image/png' &&
+    dims !== null &&
+    dims.w > 0 &&
+    dims.w === dims.h &&
+    dims.w <= 512;
 
   if (slot === 'grid') {
-    return isVectorOrArch || isExtremeRatio ? 'contain' : 'cover';
+    return isVectorOrArch || isExtremeRatio || isSquareIcon ? 'contain' : 'cover';
   }
   if (slot === 'featured') {
     return isVectorOrArch || isExtremeRatio ? 'natural' : 'cover';
