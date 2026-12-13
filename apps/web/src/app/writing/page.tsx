@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { resolvePublicLayout } from '@portfolio/shared';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { fetchPublicManifest } from '@/lib/api';
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 
 export default async function WritingIndexPage() {
   const { site, posts } = await fetchPublicManifest();
+  const writingPage = resolvePublicLayout(site.publicLayout).writingPage!;
   const notices = posts.filter((post) => post.kind === 'notice');
   const notes = posts.filter((post) => post.kind !== 'notice');
 
@@ -22,12 +24,12 @@ export default async function WritingIndexPage() {
       <main id="main-content">
         <section className="border-b border-rule">
           <div className="mx-auto max-w-[1280px] px-5 pb-14 pt-10 sm:px-10 lg:px-20">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">Writing</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">{writingPage.eyebrow}</p>
             <h1 className="mt-5 font-display text-[clamp(3rem,7vw,5rem)] leading-[0.95] text-ink">
-              Notes, in public.
+              {writingPage.heading}
             </h1>
             <p className="mt-5 max-w-[54ch] text-lg leading-relaxed text-secondary">
-              Longer-form thinking on forecasting, agent tooling and infrastructure by {site.ownerName}.
+              {writingPage.subtitle}
             </p>
             <p className="mt-6">
               <a

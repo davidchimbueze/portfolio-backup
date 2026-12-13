@@ -70,7 +70,16 @@ export const publicLayoutSchema = z.object({
     copyrightText: z.string().max(200),
     showBackToTop: z.boolean(),
     backToTopLabel: z.string().min(1).max(60),
+    showAdminLink: z.boolean().optional(),
+    adminLinkLabel: z.string().max(40).optional(),
   }),
+  writingPage: z
+    .object({
+      eyebrow: z.string().max(80),
+      heading: z.string().max(160),
+      subtitle: z.string().max(300),
+    })
+    .optional(),
 });
 
 export const updateSiteSettingsSchema = z.object({

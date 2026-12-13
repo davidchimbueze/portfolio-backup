@@ -660,6 +660,102 @@ export default function AdminPublicStructurePage() {
               />
             </div>
           </div>
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-console-dim">
+              Admin Console Link (/admin)
+            </label>
+            <div className="mt-1 flex items-center gap-3">
+              <input
+                type="checkbox"
+                checked={layout.footer.showAdminLink ?? true}
+                onChange={(e) =>
+                  setLayout((prev) => ({
+                    ...prev,
+                    footer: { ...prev.footer, showAdminLink: e.target.checked },
+                  }))
+                }
+                aria-label="Show admin console link in footer"
+                className="accent-emerald"
+              />
+              <input
+                value={layout.footer.adminLinkLabel ?? 'Console'}
+                onChange={(e) =>
+                  setLayout((prev) => ({
+                    ...prev,
+                    footer: { ...prev.footer, adminLinkLabel: e.target.value },
+                  }))
+                }
+                placeholder="Console"
+                className="flex-1 rounded border border-console-line bg-console-input px-2.5 py-1.5 text-xs text-console-text"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Writing Index Page */}
+      <section className="space-y-4 rounded-lg border border-console-line bg-console p-6">
+        <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald">
+          Writing Page (/writing)
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-console-dim">
+              Eyebrow Label
+            </label>
+            <input
+              value={layout.writingPage?.eyebrow ?? 'Writing'}
+              onChange={(e) =>
+                setLayout((prev) => ({
+                  ...prev,
+                  writingPage: {
+                    eyebrow: e.target.value,
+                    heading: prev.writingPage?.heading ?? 'Notes, in public.',
+                    subtitle: prev.writingPage?.subtitle ?? '',
+                  },
+                }))
+              }
+              className="mt-1 w-full rounded border border-console-line bg-console-input px-2.5 py-1.5 text-xs text-console-text"
+            />
+          </div>
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-console-dim">
+              Page Heading
+            </label>
+            <input
+              value={layout.writingPage?.heading ?? 'Notes, in public.'}
+              onChange={(e) =>
+                setLayout((prev) => ({
+                  ...prev,
+                  writingPage: {
+                    eyebrow: prev.writingPage?.eyebrow ?? 'Writing',
+                    heading: e.target.value,
+                    subtitle: prev.writingPage?.subtitle ?? '',
+                  },
+                }))
+              }
+              className="mt-1 w-full rounded border border-console-line bg-console-input px-2.5 py-1.5 text-xs text-console-text"
+            />
+          </div>
+        </div>
+        <div>
+          <label className="block font-mono text-[10px] uppercase text-console-dim">
+            Subtitle
+          </label>
+          <input
+            value={layout.writingPage?.subtitle ?? ''}
+            onChange={(e) =>
+              setLayout((prev) => ({
+                ...prev,
+                writingPage: {
+                  eyebrow: prev.writingPage?.eyebrow ?? 'Writing',
+                  heading: prev.writingPage?.heading ?? 'Notes, in public.',
+                  subtitle: e.target.value,
+                },
+              }))
+            }
+            className="mt-1 w-full rounded border border-console-line bg-console-input px-2.5 py-1.5 text-xs text-console-text"
+          />
         </div>
       </section>
     </div>

@@ -35,12 +35,21 @@ export interface PublicFooterConfig {
   copyrightText: string;
   showBackToTop: boolean;
   backToTopLabel: string;
+  showAdminLink?: boolean;
+  adminLinkLabel?: string;
+}
+
+export interface PublicWritingPageConfig {
+  eyebrow: string;
+  heading: string;
+  subtitle: string;
 }
 
 export interface PublicLayoutConfig {
   sections: PublicSectionConfig[];
   header: PublicHeaderConfig;
   footer: PublicFooterConfig;
+  writingPage?: PublicWritingPageConfig;
 }
 
 export const DEFAULT_PUBLIC_SECTIONS: PublicSectionConfig[] = [
@@ -107,6 +116,13 @@ export const DEFAULT_PUBLIC_LAYOUT: PublicLayoutConfig = {
     copyrightText: '',
     showBackToTop: true,
     backToTopLabel: 'Back to top ↑',
+    showAdminLink: true,
+    adminLinkLabel: 'Console',
+  },
+  writingPage: {
+    eyebrow: 'Writing',
+    heading: 'Notes, in public.',
+    subtitle: 'Longer-form thinking on forecasting, agent tooling and infrastructure.',
   },
 };
 
@@ -161,6 +177,17 @@ export function resolvePublicLayout(raw?: Partial<PublicLayoutConfig> | null): P
       showBackToTop: raw?.footer?.showBackToTop ?? DEFAULT_PUBLIC_LAYOUT.footer.showBackToTop,
       backToTopLabel:
         raw?.footer?.backToTopLabel?.trim() || DEFAULT_PUBLIC_LAYOUT.footer.backToTopLabel,
+      showAdminLink: raw?.footer?.showAdminLink ?? DEFAULT_PUBLIC_LAYOUT.footer.showAdminLink,
+      adminLinkLabel:
+        raw?.footer?.adminLinkLabel?.trim() || DEFAULT_PUBLIC_LAYOUT.footer.adminLinkLabel,
+    },
+    writingPage: {
+      eyebrow:
+        raw?.writingPage?.eyebrow?.trim() || DEFAULT_PUBLIC_LAYOUT.writingPage!.eyebrow,
+      heading:
+        raw?.writingPage?.heading?.trim() || DEFAULT_PUBLIC_LAYOUT.writingPage!.heading,
+      subtitle:
+        raw?.writingPage?.subtitle?.trim() || DEFAULT_PUBLIC_LAYOUT.writingPage!.subtitle,
     },
   };
 }

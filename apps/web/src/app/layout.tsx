@@ -53,10 +53,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const manifest = await fetchPublicManifest();
   const notice = findLatestNotice(manifest.posts);
+  const accentStyle = /^#[0-9a-fA-F]{6}$/.test(manifest.site.themeAccent)
+    ? ({ '--color-accent': manifest.site.themeAccent } as React.CSSProperties)
+    : undefined;
 
   return (
     <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
-      <body className="min-h-screen bg-paper text-ink antialiased">
+      <body style={accentStyle} className="min-h-screen bg-paper text-ink antialiased">
         <script
           dangerouslySetInnerHTML={{
             __html:

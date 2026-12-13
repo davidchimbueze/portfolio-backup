@@ -25,6 +25,8 @@ export async function POST(request: NextRequest) {
   // or newly published project can take the full 5-minute window to appear.
   revalidateTag('public-manifest');
   revalidatePath('/');
+  revalidatePath('/writing');
+  revalidatePath('/writing/rss.xml');
   revalidatePath('/sitemap.xml');
   for (const slug of parsed.data.slugs) {
     revalidatePath(`/projects/${slug}`);
