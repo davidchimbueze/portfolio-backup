@@ -50,6 +50,7 @@ export default function AdminPublicStructurePage() {
   const [layout, setLayout] = useState<PublicLayoutConfig>(() =>
     resolvePublicLayout(DEFAULT_PUBLIC_LAYOUT)
   );
+  const [ownerName, setOwnerName] = useState('Portfolio Owner');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -57,8 +58,9 @@ export default function AdminPublicStructurePage() {
   const [dragSectionIdx, setDragSectionIdx] = useState<number | null>(null);
 
   useEffect(() => {
-    apiProxyFetch<{ publicLayout?: PublicLayoutConfig }>('admin/settings')
+    apiProxyFetch<{ ownerName?: string; publicLayout?: PublicLayoutConfig }>('admin/settings')
       .then((res) => {
+        if (res.ownerName?.trim()) setOwnerName(res.ownerName.trim());
         setLayout(resolvePublicLayout(res.publicLayout));
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load public layout'))
@@ -617,7 +619,7 @@ export default function AdminPublicStructurePage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="block font-mono text-[10px] uppercase text-console-dim">
-              Custom Footer Text (leave blank for default © Year Name)
+              Custom Footer Text (leave blank for dynamic © Year Name)
             </label>
             <input
               value={layout.footer.copyrightText}
@@ -627,9 +629,14 @@ export default function AdminPublicStructurePage() {
                   footer: { ...prev.footer, copyrightText: e.target.value },
                 }))
               }
-              placeholder="© 2026 Your Name"
+              placeholder={`© ${new Date().getFullYear()} ${ownerName}`}
               className="mt-1 w-full rounded border border-console-line bg-console-input px-2.5 py-1.5 text-xs text-console-text"
             />
+            {!layout.footer.copyrightText.trim() && (
+              <p className="mt-1 font-mono text-[10px] text-console-dim">
+                Public fallback: © {new Date().getFullYear()} {ownerName}
+              </p>
+            )}
           </div>
           <div>
             <label className="block font-mono text-[10px] uppercase text-console-dim">
