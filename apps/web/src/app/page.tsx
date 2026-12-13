@@ -188,7 +188,11 @@ export default async function HomePage() {
 
             {featured ? (
               <>
-                <article className="mt-12 grid gap-8 border-t border-rule pt-8 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-10">
+                <article
+                  className={`mt-12 grid gap-8 border-t border-rule pt-8 ${
+                    featured.coverMedia ? 'lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-10' : ''
+                  }`}
+                >
                   <div className="flex flex-col">
                     <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-accent">
                       01 / {featured.category || DEFAULT_PROJECT_CATEGORY}
@@ -247,12 +251,14 @@ export default async function HomePage() {
                     </Link>
                   </div>
 
-                  <Link href={`/projects/${featured.slug}`} className="group flex flex-col lg:self-center">
-                    <MediaFrame media={featured.coverMedia} project={featured} slot="featured" hoverZoom />
-                    <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
-                      {featured.coverMedia?.caption || (featured.coverMedia ? featured.title : 'Schematic — not live data')}
-                    </p>
-                  </Link>
+                  {featured.coverMedia && (
+                    <Link href={`/projects/${featured.slug}`} className="group flex flex-col lg:self-center">
+                      <MediaFrame media={featured.coverMedia} project={featured} slot="featured" hoverZoom />
+                      <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
+                        {featured.coverMedia.caption || featured.title}
+                      </p>
+                    </Link>
+                  )}
                 </article>
 
                 {remainder.length > 0 && (
@@ -382,11 +388,13 @@ export default async function HomePage() {
 function ProjectCard({ project, index }: { project: PublicProjectDTO; index: number }) {
   return (
     <article className="flex flex-col">
-      <Link href={`/projects/${project.slug}`} className="group block">
-        <MediaFrame media={project.coverMedia} project={project} slot="grid" hoverZoom />
-      </Link>
-      <div className="mt-auto">
-        <p className="mt-4 font-mono text-[8.5px] uppercase tracking-[0.16em] text-accent">
+      {project.coverMedia && (
+        <Link href={`/projects/${project.slug}`} className="group mb-4 block">
+          <MediaFrame media={project.coverMedia} project={project} slot="grid" hoverZoom />
+        </Link>
+      )}
+      <div>
+        <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-accent">
           {String(index).padStart(2, '0')} / {project.category || DEFAULT_PROJECT_CATEGORY}
         </p>
         <h3 className="mt-2 font-display text-2xl leading-tight text-ink">

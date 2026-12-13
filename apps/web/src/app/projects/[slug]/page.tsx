@@ -143,9 +143,9 @@ export default async function ProjectDetailPage({
               </dl>
             </div>
 
-            <div className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-10 lg:px-20">
-              <figure className="w-full">
-                {project.coverMedia ? (
+            {project.coverMedia && (
+              <div className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-10 lg:px-20">
+                <figure className="w-full">
                   <a
                     href={project.coverMedia.url}
                     target="_blank"
@@ -155,14 +155,10 @@ export default async function ProjectDetailPage({
                   >
                     <MediaFrame media={project.coverMedia} project={project} slot="hero" />
                   </a>
-                ) : (
-                  <MediaFrame media={null} project={project} slot="hero" />
-                )}
-              </figure>
-              <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
-                <span>{project.coverMedia?.caption || 'Schematic plate — not live data'}</span>
-                <span className="flex items-center gap-4">
-                  {project.coverMedia && (
+                </figure>
+                <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
+                  <span>{project.coverMedia.caption || project.title}</span>
+                  <span className="flex items-center gap-4">
                     <a
                       href={project.coverMedia.url}
                       target="_blank"
@@ -171,11 +167,11 @@ export default async function ProjectDetailPage({
                     >
                       Open full size ↗
                     </a>
-                  )}
-                  <span>{project.category || DEFAULT_PROJECT_CATEGORY}</span>
-                </span>
-              </figcaption>
-            </div>
+                    <span>{project.category || DEFAULT_PROJECT_CATEGORY}</span>
+                  </span>
+                </figcaption>
+              </div>
+            )}
           </header>
 
           {project.metrics.length > 0 && (

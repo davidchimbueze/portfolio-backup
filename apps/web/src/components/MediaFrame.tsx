@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { MediaFitMode, PublicMediaDTO, PublicProjectDTO } from '@portfolio/shared';
-import { ProjectPlate } from './ProjectPlate';
 
 export interface MediaFrameProps {
   media: PublicMediaDTO | null;
@@ -80,22 +79,7 @@ export function MediaFrame({
   }, [media?.url, media?.width, media?.height]);
 
   if (!media) {
-    if (!project) return null;
-    const plateAspect =
-      slot === 'featured'
-        ? 'aspect-[600/420] lg:aspect-auto lg:flex-1'
-        : slot === 'hero'
-          ? 'aspect-[1280/620]'
-          : 'aspect-[3/2]';
-
-    return (
-      <div className={`${plateAspect} w-full overflow-hidden border border-rule ${className}`}>
-        <ProjectPlate
-          project={project}
-          className={`h-full w-full ${hoverZoom ? 'transition-transform duration-500 group-hover:scale-[1.015]' : ''}`}
-        />
-      </div>
-    );
+    return null;
   }
 
   const dims =
