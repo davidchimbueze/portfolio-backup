@@ -1049,7 +1049,7 @@ export async function registerAdminRoutes(
 
   app.get('/api/admin/projects/:id/github-media', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { branch } = request.query as { branch?: string };
+    const { branch, path: dirPath } = request.query as { branch?: string; path?: string };
     const [existing] = await db.select().from(projects).where(eq(projects.id, id));
     if (!existing) {
       return reply.code(404).send({ error: 'Project not found' });
@@ -1062,10 +1062,15 @@ export async function registerAdminRoutes(
       return reply.code(400).send({ error: 'GitHub App installation not configured' });
     }
     try {
-      return await github.listRepoImages(owner.githubInstallationId, existing.githubFullName, branch);
+      return await github.listRepoContents(
+        owner.githubInstallationId,
+        existing.githubFullName,
+        dirPath ?? '',
+        branch
+      );
     } catch (err) {
       return reply.code(502).send({
-        error: err instanceof Error ? err.message : 'Failed to list repository images',
+        error: err instanceof Error ? err.message : 'Failed to list repository contents',
       });
     }
   });

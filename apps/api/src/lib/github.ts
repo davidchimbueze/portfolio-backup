@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
-import { MAX_MEDIA_SIZE_BYTES, type GitHubImageEntryDTO, type GitHubRepoDTO } from '@portfolio/shared';
+import {
+  MAX_MEDIA_SIZE_BYTES,
+  type GitHubContentEntryDTO,
+  type GitHubImageEntryDTO,
+  type GitHubRepoDTO,
+} from '@portfolio/shared';
 
 const IMAGE_MIME_BY_EXT: Record<string, string> = {
   '.png': 'image/png',
@@ -399,6 +404,71 @@ export class GitHubAppClient {
 
     images.sort((a, b) => a.path.localeCompare(b.path));
     return { branch: targetBranch, images };
+  }
+
+  /**
+   * Lists all folders and files at a directory path in a repository (on `branch`
+   * or the repo default branch) so the admin can browse the entire repo tree.
+   */
+  public async listRepoContents(
+    installationId: number,
+    repoFullName: string,
+    dirPath = '',
+    branch?: string
+  ): Promise<{ branch: string; path: string; entries: GitHubContentEntryDTO[] }> {
+    const cleanPath = dirPath.replace(/^\/+|\/+$/g, '');
+    if (cleanPath.includes('..') || cleanPath.includes('\\')) {
+      throw new Error('Invalid repository directory path');
+    }
+
+    const token = await this.mintInstallationToken(installationId);
+    const headers = {
+      Authorization: `token ${token}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'portfolio-backup-app',
+    };
+
+    let targetBranch = branch;
+    if (!targetBranch) {
+      const repoRes = await fetch(`https://api.github.com/repos/${repoFullName}`, { headers });
+      if (!repoRes.ok) {
+        throw new Error(`GitHub repo fetch failed: ${repoRes.status}`);
+      }
+      const repoJson = (await repoRes.json()) as { default_branch: string };
+      targetBranch = repoJson.default_branch;
+    }
+
+    const encodedDir = cleanPath
+      ? '/' + cleanPath.split('/').map(encodeURIComponent).join('/')
+      : '';
+    const res = await fetch(
+      `https://api.github.com/repos/${repoFullName}/contents${encodedDir}?ref=${encodeURIComponent(targetBranch)}`,
+      { headers }
+    );
+    if (!res.ok) {
+      throw new Error(`GitHub contents fetch failed: ${res.status}`);
+    }
+
+    const raw = (await res.json()) as
+      | Array<{ path: string; name: string; type: string; size?: number }>
+      | { path: string; name: string; type: string; size?: number };
+
+    const items = Array.isArray(raw) ? raw : [raw];
+    const entries: GitHubContentEntryDTO[] = items
+      .filter((item) => item.type === 'dir' || item.type === 'file')
+      .map((item): GitHubContentEntryDTO => ({
+        path: item.path,
+        name: item.name,
+        type: item.type === 'dir' ? 'dir' : 'file',
+        sizeBytes: item.size ?? 0,
+        mimeType: item.type === 'file' ? imageMimeForRepoPath(item.path) : null,
+      }))
+      .sort((a, b) => {
+        if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+
+    return { branch: targetBranch, path: cleanPath, entries };
   }
 
   /**

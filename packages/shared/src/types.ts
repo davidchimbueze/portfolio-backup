@@ -281,3 +281,11 @@ export interface GitHubImageEntryDTO {
   mimeType: string;
   sizeBytes: number;
 }
+
+export interface GitHubContentEntryDTO {
+  path: string;
+  name: string;
+  type: 'dir' | 'file';
+  sizeBytes: number;
+  mimeType: string | null;
+}

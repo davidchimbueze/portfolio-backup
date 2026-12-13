@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import type { GitHubImageEntryDTO } from '@portfolio/shared';
+import type { GitHubContentEntryDTO, GitHubImageEntryDTO } from '@portfolio/shared';
 import { apiProxyFetch } from '@/lib/api';
 
 interface GitHubMediaPickerModalProps {
@@ -24,25 +24,29 @@ export function GitHubMediaPickerModal({
   onImport,
 }: GitHubMediaPickerModalProps) {
   const [branch, setBranch] = useState<string>('');
-  const [images, setImages] = useState<GitHubImageEntryDTO[]>([]);
   const [currentFolder, setCurrentFolder] = useState<string>('');
+  const [entries, setEntries] = useState<GitHubContentEntryDTO[]>([]);
   const [filter, setFilter] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadImages = async (targetBranch?: string) => {
+  const loadFolder = async (dirPath = '', targetBranch?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const query = targetBranch ? `?branch=${encodeURIComponent(targetBranch)}` : '';
-      const res = await apiProxyFetch<{ branch: string; images: GitHubImageEntryDTO[] }>(
-        `admin/projects/${projectId}/github-media${query}`
+      const params = new URLSearchParams();
+      if (dirPath) params.set('path', dirPath);
+      if (targetBranch) params.set('branch', targetBranch);
+      const qs = params.toString();
+      const res = await apiProxyFetch<{ branch: string; path: string; entries: GitHubContentEntryDTO[] }>(
+        `admin/projects/${projectId}/github-media${qs ? `?${qs}` : ''}`
       );
       setBranch(res.branch);
-      setImages(res.images);
-      setCurrentFolder('');
+      setCurrentFolder(res.path);
+      setEntries(res.entries);
+      setFilter('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load repository images');
+      setError(err instanceof Error ? err.message : 'Failed to load repository contents');
     } finally {
       setLoading(false);
     }
@@ -50,7 +54,7 @@ export function GitHubMediaPickerModal({
 
   useEffect(() => {
     if (!open) return;
-    void loadImages();
+    void loadFolder('');
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -59,37 +63,11 @@ export function GitHubMediaPickerModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, projectId]);
 
-  const { folders, filesInFolder, searchMatches } = useMemo(() => {
+  const visibleEntries = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    if (q) {
-      return {
-        folders: [] as string[],
-        filesInFolder: [] as GitHubImageEntryDTO[],
-        searchMatches: images.filter((img) => img.path.toLowerCase().includes(q)),
-      };
-    }
-
-    const prefix = currentFolder ? `${currentFolder}/` : '';
-    const folderSet = new Set<string>();
-    const files: GitHubImageEntryDTO[] = [];
-
-    for (const img of images) {
-      if (!img.path.startsWith(prefix)) continue;
-      const rest = img.path.slice(prefix.length);
-      const slash = rest.indexOf('/');
-      if (slash === -1) {
-        files.push(img);
-      } else {
-        folderSet.add(rest.slice(0, slash));
-      }
-    }
-
-    return {
-      folders: Array.from(folderSet).sort((a, b) => a.localeCompare(b)),
-      filesInFolder: files,
-      searchMatches: null as GitHubImageEntryDTO[] | null,
-    };
-  }, [images, currentFolder, filter]);
+    if (!q) return entries;
+    return entries.filter((entry) => entry.name.toLowerCase().includes(q));
+  }, [entries, filter]);
 
   if (!open) return null;
 
@@ -109,10 +87,10 @@ export function GitHubMediaPickerModal({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-console-line px-5 py-4">
           <div>
             <h3 id="gh-media-picker-title" className="text-base font-semibold">
-              Import Image from {repoFullName}
+              Browse {repoFullName}
             </h3>
             <p className="mt-0.5 font-mono text-[11px] text-console-muted">
-              Branch: {branch || 'default'} · {images.length} image(s) found
+              Branch: {branch || 'default'} · {entries.length} item(s) in {currentFolder || 'root'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -120,7 +98,7 @@ export function GitHubMediaPickerModal({
               <select
                 value={branch}
                 aria-label="Repository branch"
-                onChange={(e) => void loadImages(e.target.value)}
+                onChange={(e) => void loadFolder(currentFolder, e.target.value)}
                 className="rounded border border-console-line bg-console-input px-2.5 py-1.5 font-mono text-xs text-console-text"
               >
                 {Array.from(new Set([branch, ...trackedBranches].filter(Boolean))).map((b) => (
@@ -144,11 +122,8 @@ export function GitHubMediaPickerModal({
           <nav aria-label="Folder breadcrumbs" className="flex flex-wrap items-center gap-1 font-mono text-xs">
             <button
               type="button"
-              onClick={() => {
-                setFilter('');
-                setCurrentFolder('');
-              }}
-              className={`hover:text-emerald ${!currentFolder && !filter ? 'font-semibold text-emerald' : 'text-console-muted'}`}
+              onClick={() => void loadFolder('', branch || undefined)}
+              className={`hover:text-emerald ${!currentFolder ? 'font-semibold text-emerald' : 'text-console-muted'}`}
             >
               root
             </button>
@@ -160,10 +135,7 @@ export function GitHubMediaPickerModal({
                   <span className="text-console-dim">/</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setFilter('');
-                      setCurrentFolder(target);
-                    }}
+                    onClick={() => void loadFolder(target, branch || undefined)}
                     className={`hover:text-emerald ${isLast ? 'font-semibold text-emerald' : 'text-console-muted'}`}
                   >
                     {seg}
@@ -177,7 +149,7 @@ export function GitHubMediaPickerModal({
             type="search"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Search all images…"
+            placeholder="Filter current folder…"
             className="w-48 rounded border border-console-line bg-console-input px-2.5 py-1 font-mono text-xs text-console-text"
           />
         </div>
@@ -190,46 +162,21 @@ export function GitHubMediaPickerModal({
           )}
 
           {loading ? (
-            <p className="py-10 text-center font-mono text-xs text-console-muted">Scanning repository tree…</p>
-          ) : searchMatches ? (
-            searchMatches.length === 0 ? (
-              <p className="py-10 text-center font-mono text-xs text-console-dim">No images match &ldquo;{filter}&rdquo;.</p>
-            ) : (
-              <ul className="divide-y divide-console-line">
-                {searchMatches.map((img) => (
-                  <li key={img.path} className="flex items-center justify-between gap-3 py-2.5 font-mono text-xs">
-                    <div className="min-w-0">
-                      <p className="truncate text-console-text" title={img.path}>{img.path}</p>
-                      <p className="text-[11px] text-console-dim">
-                        {img.mimeType} · {Math.max(1, Math.round(img.sizeBytes / 1024))} KB
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void onImport(img, branch)}
-                      disabled={importingPath === img.path}
-                      className="shrink-0 rounded border border-emerald/40 bg-emerald/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald hover:bg-emerald/25 disabled:opacity-50"
-                    >
-                      {importingPath === img.path ? 'Importing…' : 'Import'}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )
-          ) : folders.length === 0 && filesInFolder.length === 0 ? (
+            <p className="py-10 text-center font-mono text-xs text-console-muted">Loading repository folder…</p>
+          ) : visibleEntries.length === 0 ? (
             <p className="py-10 text-center font-mono text-xs text-console-dim">
-              No supported images (.png, .jpg, .webp, .avif, .svg) found in this folder.
+              {filter ? `No files or folders match "${filter}".` : 'This folder is empty.'}
             </p>
           ) : (
             <ul className="divide-y divide-console-line">
-              {currentFolder && (
+              {currentFolder && !filter && (
                 <li className="py-2">
                   <button
                     type="button"
                     onClick={() => {
                       const parts = currentFolder.split('/');
                       parts.pop();
-                      setCurrentFolder(parts.join('/'));
+                      void loadFolder(parts.join('/'), branch || undefined);
                     }}
                     className="flex w-full items-center gap-2 text-left font-mono text-xs text-console-muted hover:text-emerald"
                   >
@@ -238,36 +185,55 @@ export function GitHubMediaPickerModal({
                   </button>
                 </li>
               )}
-              {folders.map((folder) => (
-                <li key={folder} className="py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentFolder(currentFolder ? `${currentFolder}/${folder}` : folder)}
-                    className="flex w-full items-center justify-between text-left font-mono text-xs text-console-text hover:text-emerald"
-                  >
-                    <span>📁 {folder}/</span>
-                    <span className="text-[11px] text-console-dim">Open →</span>
-                  </button>
-                </li>
-              ))}
-              {filesInFolder.map((img) => (
-                <li key={img.path} className="flex items-center justify-between gap-3 py-2.5 font-mono text-xs">
-                  <div className="min-w-0">
-                    <p className="truncate text-console-text" title={img.path}>🖼 {img.filename}</p>
-                    <p className="text-[11px] text-console-dim">
-                      {img.mimeType} · {Math.max(1, Math.round(img.sizeBytes / 1024))} KB
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void onImport(img, branch)}
-                    disabled={importingPath === img.path}
-                    className="shrink-0 rounded border border-emerald/40 bg-emerald/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald hover:bg-emerald/25 disabled:opacity-50"
-                  >
-                    {importingPath === img.path ? 'Importing…' : 'Import'}
-                  </button>
-                </li>
-              ))}
+              {visibleEntries.map((entry) =>
+                entry.type === 'dir' ? (
+                  <li key={entry.path} className="py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void loadFolder(entry.path, branch || undefined)}
+                      className="flex w-full items-center justify-between text-left font-mono text-xs text-console-text hover:text-emerald"
+                    >
+                      <span>📁 {entry.name}/</span>
+                      <span className="text-[11px] text-console-dim">Open →</span>
+                    </button>
+                  </li>
+                ) : (
+                  <li key={entry.path} className="flex items-center justify-between gap-3 py-2.5 font-mono text-xs">
+                    <div className="min-w-0">
+                      <p className={`truncate ${entry.mimeType ? 'text-console-text' : 'text-console-muted'}`} title={entry.path}>
+                        {entry.mimeType ? '🖼' : '📄'} {entry.name}
+                      </p>
+                      <p className="text-[11px] text-console-dim">
+                        {entry.mimeType ?? 'non-image / unsupported format'} · {Math.max(1, Math.round(entry.sizeBytes / 1024))} KB
+                      </p>
+                    </div>
+                    {entry.mimeType ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void onImport(
+                            {
+                              path: entry.path,
+                              filename: entry.name,
+                              mimeType: entry.mimeType!,
+                              sizeBytes: entry.sizeBytes,
+                            },
+                            branch
+                          )
+                        }
+                        disabled={importingPath === entry.path}
+                        className="shrink-0 rounded border border-emerald/40 bg-emerald/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald hover:bg-emerald/25 disabled:opacity-50"
+                      >
+                        {importingPath === entry.path ? 'Importing…' : 'Import'}
+                      </button>
+                    ) : (
+                      <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.06em] text-console-dim">
+                        View only
+                      </span>
+                    )}
+                  </li>
+                )
+              )}
             </ul>
           )}
         </div>
