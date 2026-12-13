@@ -68,8 +68,8 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <main id="main-content" className="mx-auto flex min-h-screen max-w-md flex-col justify-center bg-console-bg px-4 py-12 text-console-text">
-      <div className="rounded-lg border border-console-line bg-console p-6">
+    <main id="main-content" className="flex min-h-screen w-full items-center justify-center bg-console-bg px-4 py-12 text-console-text">
+      <div className="w-full max-w-md rounded-lg border border-console-line bg-console p-6">
         <p className="font-mono text-xs text-emerald">~/admin/login</p>
         <h1 className="mt-1 text-xl font-bold text-console-text">Owner Management Sign-In</h1>
         <p className="mt-1 text-sm text-console-muted">
