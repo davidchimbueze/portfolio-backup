@@ -194,8 +194,17 @@ export default async function HomePage() {
                       01 / {featured.category || DEFAULT_PROJECT_CATEGORY}
                     </p>
                     <h3 className="mt-3 font-display text-[clamp(2rem,3.6vw,2.9rem)] leading-[1.02] text-ink">
-                      <Link href={`/projects/${featured.slug}`} className="transition-colors hover:text-accent">
-                        {featured.title}
+                      <Link
+                        href={`/projects/${featured.slug}`}
+                        className="group inline-flex items-baseline gap-2 transition-colors hover:text-accent"
+                      >
+                        <span>{featured.title}</span>
+                        <span
+                          aria-hidden="true"
+                          className="text-[0.65em] text-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                        >
+                          ↗
+                        </span>
                       </Link>
                     </h3>
                     <p className="mt-4 max-w-[54ch] text-[0.98rem] leading-relaxed text-secondary">
@@ -381,9 +390,17 @@ function ProjectCard({ project, index }: { project: PublicProjectDTO; index: num
           {String(index).padStart(2, '0')} / {project.category || DEFAULT_PROJECT_CATEGORY}
         </p>
         <h3 className="mt-2 font-display text-2xl leading-tight text-ink">
-          <Link href={`/projects/${project.slug}`} className="inline-flex items-baseline gap-1.5 transition-colors hover:text-accent">
+          <Link
+            href={`/projects/${project.slug}`}
+            className="group inline-flex items-baseline gap-1.5 transition-colors hover:text-accent"
+          >
             <span>{project.title}</span>
-            <span aria-hidden="true" className="text-base text-accent">↗</span>
+            <span
+              aria-hidden="true"
+              className="text-[0.8em] text-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            >
+              ↗
+            </span>
           </Link>
         </h3>
         <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-secondary">
