@@ -9,9 +9,11 @@ import { apiProxyFetch } from '@/lib/api';
 
 const BREADCRUMB: Record<string, string> = {
   '/admin': 'Overview',
+  '/admin/repositories': 'Repositories',
   '/admin/snapshots': 'Snapshots',
   '/admin/media': 'Media',
   '/admin/writing': 'Writing',
+  '/admin/structure': 'Public Layout',
   '/admin/settings': 'Settings',
 };
 

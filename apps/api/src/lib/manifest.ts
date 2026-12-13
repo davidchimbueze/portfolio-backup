@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
-import type {
-  AvailabilityStatus,
+import {
+  resolvePublicLayout,
+  type AvailabilityStatus,
   MediaFitMode,
   MediaFrameBg,
   MediaRole,
@@ -90,6 +91,7 @@ export function buildPublicProjectFromRows(
     startedOn: proj.startedOn,
     endedOn: proj.endedOn,
     featured: proj.featured,
+    homeMetricsLimit: proj.homeMetricsLimit,
     sortOrder: proj.sortOrder,
     techStack: proj.techStack,
     liveUrl: proj.liveUrl || null,
@@ -155,6 +157,7 @@ export async function buildPublicManifest(db: Database, storage: StorageClient):
     avatarUrl: settingsRow?.avatarObjectKey ? storage.getPublicUrl(settingsRow.avatarObjectKey) : '',
     resumeUrl: settingsRow?.resumeObjectKey ? storage.getPublicUrl(settingsRow.resumeObjectKey) : '',
     ogImageUrl: settingsRow?.ogImageObjectKey ? storage.getPublicUrl(settingsRow.ogImageObjectKey) : '',
+    publicLayout: resolvePublicLayout(settingsRow?.publicLayout),
     updatedAt: (settingsRow?.updatedAt ?? new Date()).toISOString(),
   };
 

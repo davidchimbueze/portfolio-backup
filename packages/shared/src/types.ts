@@ -1,3 +1,5 @@
+import type { PublicLayoutConfig } from './layout.js';
+
 export type ProjectVisibility = 'private' | 'public';
 export type SnapshotStatus = 'pending' | 'completed' | 'failed';
 export type SyncTriggerSource = 'webhook' | 'poll' | 'manual';
@@ -36,6 +38,7 @@ export interface SiteSettingsDTO {
   avatarUrl: string;
   resumeUrl: string;
   ogImageUrl: string;
+  publicLayout?: PublicLayoutConfig;
   updatedAt: string;
 }
 
@@ -91,6 +94,7 @@ export interface PublicProjectDTO {
   startedOn: string;
   endedOn: string;
   featured: boolean;
+  homeMetricsLimit?: number;
   sortOrder: number;
   techStack: string[];
   liveUrl: string | null;
@@ -213,6 +217,7 @@ export interface AdminProjectDTO {
   startedOn: string;
   endedOn: string;
   featured: boolean;
+  homeMetricsLimit?: number;
   sortOrder: number;
   techStack: string[];
   liveUrl: string;

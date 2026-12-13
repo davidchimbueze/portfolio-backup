@@ -9,6 +9,7 @@ import {
   FolderGit2,
   Images,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   NotebookPen,
   PanelLeftClose,
@@ -37,16 +38,23 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
         match: (pathname) => pathname === '/admin',
       },
       {
-        href: '/admin#repositories',
+        href: '/admin/repositories',
         label: 'Repositories',
         icon: FolderGit2,
-        match: (pathname) => pathname.startsWith('/admin/projects'),
+        match: (pathname) =>
+          pathname.startsWith('/admin/repositories') || pathname.startsWith('/admin/projects'),
       },
       {
         href: '/admin/writing',
         label: 'Writing',
         icon: NotebookPen,
         match: (pathname) => pathname.startsWith('/admin/writing'),
+      },
+      {
+        href: '/admin/structure',
+        label: 'Public Layout',
+        icon: LayoutTemplate,
+        match: (pathname) => pathname.startsWith('/admin/structure'),
       },
       {
         href: '/admin/media',

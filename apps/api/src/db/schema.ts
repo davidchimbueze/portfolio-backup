@@ -13,7 +13,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { DEFAULT_PROJECT_CATEGORY, type ContactLinkDTO, type PublicProjectDTO } from '@portfolio/shared';
+import {
+  DEFAULT_PROJECT_CATEGORY,
+  type ContactLinkDTO,
+  type PublicLayoutConfig,
+  type PublicProjectDTO,
+} from '@portfolio/shared';
 
 export const projectVisibilityEnum = pgEnum('project_visibility', ['private', 'public']);
 export const snapshotStatusEnum = pgEnum('snapshot_status', ['pending', 'completed', 'failed']);
@@ -58,6 +63,7 @@ export const siteSettings = pgTable(
     avatarObjectKey: text('avatar_object_key').notNull().default(''),
     resumeObjectKey: text('resume_object_key').notNull().default(''),
     ogImageObjectKey: text('og_image_object_key').notNull().default(''),
+    publicLayout: jsonb('public_layout').$type<PublicLayoutConfig | null>(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
@@ -79,6 +85,7 @@ export const projects = pgTable(
     startedOn: text('started_on').notNull().default(''),
     endedOn: text('ended_on').notNull().default(''),
     featured: boolean('featured').notNull().default(false),
+    homeMetricsLimit: integer('home_metrics_limit').notNull().default(3),
     sortOrder: integer('sort_order').notNull().default(0),
     techStack: text('tech_stack').array().notNull().default(sql`'{}'::text[]`),
     liveUrl: text('live_url').notNull().default(''),

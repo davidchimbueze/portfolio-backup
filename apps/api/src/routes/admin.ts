@@ -17,7 +17,9 @@ import {
   presignMediaSchema,
   presignSiteMediaSchema,
   pruneSnapshotsSchema,
+  publicLayoutSchema,
   reorderMediaSchema,
+  resolvePublicLayout,
   revalidatePayloadSchema,
   siteMediaKindSchema,
   updateMediaSchema,
@@ -126,6 +128,7 @@ function mapProject(
     startedOn: row.startedOn,
     endedOn: row.endedOn,
     featured: row.featured,
+    homeMetricsLimit: row.homeMetricsLimit,
     sortOrder: row.sortOrder,
     techStack: row.techStack,
     liveUrl: row.liveUrl,
@@ -345,6 +348,7 @@ export async function registerAdminRoutes(
       avatarUrl: settings?.avatarObjectKey ? storage.getPublicUrl(settings.avatarObjectKey) : '',
       resumeUrl: settings?.resumeObjectKey ? storage.getPublicUrl(settings.resumeObjectKey) : '',
       ogImageUrl: settings?.ogImageObjectKey ? storage.getPublicUrl(settings.ogImageObjectKey) : '',
+      publicLayout: resolvePublicLayout(settings?.publicLayout),
       updatedAt: (settings?.updatedAt ?? new Date()).toISOString(),
       githubInstallationId: owner?.githubInstallationId ?? null,
     };
@@ -395,6 +399,29 @@ export async function registerAdminRoutes(
       avatarUrl: updated!.avatarObjectKey ? storage.getPublicUrl(updated!.avatarObjectKey) : '',
       resumeUrl: updated!.resumeObjectKey ? storage.getPublicUrl(updated!.resumeObjectKey) : '',
       ogImageUrl: updated!.ogImageObjectKey ? storage.getPublicUrl(updated!.ogImageObjectKey) : '',
+      publicLayout: resolvePublicLayout(updated!.publicLayout),
+      updatedAt: updated!.updatedAt.toISOString(),
+    };
+  });
+
+  app.patch('/api/admin/settings/layout', async (request, reply) => {
+    const parsed = publicLayoutSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+
+    const [updated] = await db
+      .insert(siteSettings)
+      .values({ id: 1, publicLayout: parsed.data, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: siteSettings.id,
+        set: { publicLayout: parsed.data, updatedAt: new Date() },
+      })
+      .returning();
+
+    await publishAndRevalidate(db, storage, []);
+    return {
+      publicLayout: resolvePublicLayout(updated!.publicLayout),
       updatedAt: updated!.updatedAt.toISOString(),
     };
   });

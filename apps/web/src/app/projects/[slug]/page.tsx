@@ -178,7 +178,11 @@ export default async function ProjectDetailPage({
             <section aria-label="Project results" className="border-b border-rule">
               <div
                 className={`mx-auto grid max-w-[1280px] gap-8 px-5 py-12 sm:px-10 lg:px-20 ${
-                  project.metrics.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
+                  project.metrics.length === 5
+                    ? 'sm:grid-cols-2 lg:grid-cols-5'
+                    : project.metrics.length === 4
+                      ? 'sm:grid-cols-2 lg:grid-cols-4'
+                      : 'sm:grid-cols-3'
                 }`}
               >
                 {project.metrics.map((metric) => (

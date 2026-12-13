@@ -15,6 +15,8 @@ function normalizeProject(raw: Partial<PublicProjectDTO>): PublicProjectDTO {
     startedOn: raw.startedOn ?? '',
     endedOn: raw.endedOn ?? '',
     featured: Boolean(raw.featured),
+    homeMetricsLimit:
+      typeof raw.homeMetricsLimit === 'number' ? raw.homeMetricsLimit : 3,
     sortOrder: typeof raw.sortOrder === 'number' ? raw.sortOrder : 0,
     techStack: Array.isArray(raw.techStack) ? raw.techStack : [],
     liveUrl: raw.liveUrl ?? null,

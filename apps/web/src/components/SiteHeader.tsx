@@ -3,22 +3,18 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import type { SiteSettingsDTO } from '@portfolio/shared';
+import { resolvePublicLayout, type SiteSettingsDTO } from '@portfolio/shared';
 import { ContactDialog } from './ContactDialog';
-
-const NAV = [
-  { label: 'Work', href: '/#work', key: 'work' },
-  { label: 'Index', href: '/#index', key: 'index' },
-  { label: 'Writing', href: '/writing', key: 'writing' },
-] as const;
 
 export function SiteHeader({
   site,
   active,
 }: {
   site: SiteSettingsDTO;
-  active?: (typeof NAV)[number]['key'];
+  active?: string;
 }) {
+  const layout = resolvePublicLayout(site.publicLayout);
+  const navItems = layout.header.navItems.filter((item) => item.enabled);
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -56,49 +52,57 @@ export function SiteHeader({
           <span className="truncate font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink">
             {site.ownerName}
           </span>
-          <span className="hidden whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.16em] text-muted lg:inline">
-            {site.headline}
-          </span>
+          {layout.header.showHeadline && (
+            <span className="hidden whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.16em] text-muted lg:inline">
+              {site.headline}
+            </span>
+          )}
         </Link>
 
         <div className="hidden items-center gap-6 md:flex">
-          <nav aria-label="Primary" className="flex items-center gap-6">
-            {NAV.map((item) => (
-              <Link
-                key={item.key}
-                href={item.href}
-                aria-current={active === item.key ? 'page' : undefined}
-                className={`relative font-mono text-[10px] uppercase tracking-[0.16em] transition-colors hover:text-accent ${
-                  active === item.key
-                    ? 'text-ink after:absolute after:-bottom-1.5 after:left-0 after:h-px after:w-full after:bg-accent'
-                    : 'text-secondary'
+          {navItems.length > 0 && (
+            <nav aria-label="Primary" className="flex items-center gap-6">
+              {navItems.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  aria-current={active === item.id ? 'page' : undefined}
+                  className={`relative font-mono text-[10px] uppercase tracking-[0.16em] transition-colors hover:text-accent ${
+                    active === item.id
+                      ? 'text-ink after:absolute after:-bottom-1.5 after:left-0 after:h-px after:w-full after:bg-accent'
+                      : 'text-secondary'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+          )}
+
+          {layout.header.showAvailability && (
+            <span className="hidden items-center gap-2 xl:inline-flex">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  site.availabilityStatus === 'unavailable' ? 'bg-muted' : 'bg-open'
                 }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          <span className="hidden items-center gap-2 xl:inline-flex">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                site.availabilityStatus === 'unavailable' ? 'bg-muted' : 'bg-open'
-              }`}
-              aria-hidden="true"
-            />
-            <span className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.14em] text-secondary">
-              {availability}
+                aria-hidden="true"
+              />
+              <span className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.14em] text-secondary">
+                {availability}
+              </span>
             </span>
-          </span>
+          )}
 
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={openContact}
-            className="inline-flex min-h-[34px] items-center rounded-[2px] bg-ink px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-paper transition-colors hover:bg-accent"
-          >
-            Contact
-          </button>
+          {layout.header.showContactButton && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={openContact}
+              className="inline-flex min-h-[34px] items-center rounded-[2px] bg-ink px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-paper transition-colors hover:bg-accent"
+            >
+              {layout.header.contactButtonLabel}
+            </button>
+          )}
         </div>
 
         <button
@@ -114,45 +118,51 @@ export function SiteHeader({
 
       {menuOpen && (
         <div id="mobile-nav" className="border-t border-rule px-5 py-4 sm:px-10 md:hidden">
-          <nav aria-label="Primary mobile" className="flex flex-col divide-y divide-rule border-y border-rule">
-            {NAV.map((item) => (
-              <Link
-                key={item.key}
-                href={item.href}
-                onClick={() => setMenuOpen(false)}
-                aria-current={active === item.key ? 'page' : undefined}
-                className={`flex min-h-[44px] items-center justify-between py-2 font-display text-2xl ${
-                  active === item.key ? 'text-accent' : 'text-ink'
-                }`}
-              >
-                {item.label}
-                <span aria-hidden="true" className="font-mono text-[10px] text-muted">
-                  →
-                </span>
-              </Link>
-            ))}
-          </nav>
+          {navItems.length > 0 && (
+            <nav aria-label="Primary mobile" className="flex flex-col divide-y divide-rule border-y border-rule">
+              {navItems.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={active === item.id ? 'page' : undefined}
+                  className={`flex min-h-[44px] items-center justify-between py-2 font-display text-2xl ${
+                    active === item.id ? 'text-accent' : 'text-ink'
+                  }`}
+                >
+                  {item.label}
+                  <span aria-hidden="true" className="font-mono text-[10px] text-muted">
+                    →
+                  </span>
+                </Link>
+              ))}
+            </nav>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  site.availabilityStatus === 'unavailable' ? 'bg-muted' : 'bg-open'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-secondary">
-                {availability}
+            {layout.header.showAvailability ? (
+              <span className="inline-flex items-center gap-2">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    site.availabilityStatus === 'unavailable' ? 'bg-muted' : 'bg-open'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-secondary">
+                  {availability}
+                </span>
               </span>
-            </span>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={openContact}
-              className="inline-flex min-h-[38px] items-center rounded-[2px] bg-ink px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-paper transition-colors hover:bg-accent"
-            >
-              Contact
-            </button>
+            ) : <span />}
+            {layout.header.showContactButton && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={openContact}
+                className="inline-flex min-h-[38px] items-center rounded-[2px] bg-ink px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-paper transition-colors hover:bg-accent"
+              >
+                {layout.header.contactButtonLabel}
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -34,6 +34,45 @@ export const contactLinkSchema = z.object({
   url: z.string().url(),
 });
 
+export const publicNavItemSchema = z.object({
+  id: z.string().min(1).max(40),
+  label: z.string().min(1).max(60),
+  href: z.string().min(1).max(300),
+  enabled: z.boolean(),
+});
+
+export const publicSectionConfigSchema = z.object({
+  id: z.enum(['hero', 'about', 'work', 'index', 'writing', 'contact']),
+  enabled: z.boolean(),
+  eyebrow: z.string().max(80).optional(),
+  heading: z.string().max(160).optional(),
+  primaryCtaLabel: z.string().max(80).optional(),
+  primaryCtaHref: z.string().max(300).optional(),
+  secondaryCtaLabel: z.string().max(80).optional(),
+  showSecondaryCta: z.boolean().optional(),
+  showPortrait: z.boolean().optional(),
+  showAvailability: z.boolean().optional(),
+  showSkills: z.boolean().optional(),
+  showSocialLinks: z.boolean().optional(),
+  itemLimit: z.number().int().min(0).max(20).optional(),
+});
+
+export const publicLayoutSchema = z.object({
+  sections: z.array(publicSectionConfigSchema).min(1).max(10),
+  header: z.object({
+    showHeadline: z.boolean(),
+    showAvailability: z.boolean(),
+    showContactButton: z.boolean(),
+    contactButtonLabel: z.string().min(1).max(60),
+    navItems: z.array(publicNavItemSchema).max(12),
+  }),
+  footer: z.object({
+    copyrightText: z.string().max(200),
+    showBackToTop: z.boolean(),
+    backToTopLabel: z.string().min(1).max(60),
+  }),
+});
+
 export const updateSiteSettingsSchema = z.object({
   ownerName: z.string().min(1).max(120),
   headline: z.string().min(1).max(200),
@@ -58,6 +97,7 @@ export const updateSiteSettingsSchema = z.object({
   seoTitle: z.string().max(160).optional(),
   seoDescription: z.string().max(300).optional(),
   themeAccent: z.string().max(32).optional(),
+  publicLayout: publicLayoutSchema.optional(),
   githubInstallationId: z.number().int().positive().nullable().optional(),
 });
 
@@ -147,6 +187,7 @@ export const updateProjectSchema = z.object({
   startedOn: z.string().max(40).optional(),
   endedOn: z.string().max(40).optional(),
   featured: z.boolean().optional(),
+  homeMetricsLimit: z.number().int().min(0).max(20).optional(),
   sortOrder: z.number().int().min(0).optional(),
   techStack: z.array(z.string().min(1).max(60)).max(30).optional(),
   liveUrl: z.string().max(300).optional(),

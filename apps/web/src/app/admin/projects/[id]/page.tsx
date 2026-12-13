@@ -15,10 +15,10 @@ import {
   type ProjectSectionDTO,
   type ProjectStatus,
   type ProjectVisibility,
-  type SectionKind,
 } from '@portfolio/shared';
 import { BranchSelector } from '@/components/BranchSelector';
 import { GitHubMediaPickerModal } from '@/components/admin/GitHubMediaPickerModal';
+import { SectionEditorModal } from '@/components/admin/SectionEditorModal';
 import { SnapshotRestoreDialog, type SnapshotDownloadInfo } from '@/components/SnapshotRestoreDialog';
 import { VisibilityToggle } from '@/components/VisibilityToggle';
 import { apiProxyFetch } from '@/lib/api';
@@ -42,6 +42,7 @@ export default function AdminProjectEditorPage() {
   const [startedOn, setStartedOn] = useState('');
   const [endedOn, setEndedOn] = useState('');
   const [featured, setFeatured] = useState(false);
+  const [homeMetricsLimit, setHomeMetricsLimit] = useState(3);
   const [showRepoLink, setShowRepoLink] = useState(false);
   const [liveUrl, setLiveUrl] = useState('');
   const [demoVideoUrl, setDemoVideoUrl] = useState('');
@@ -53,6 +54,18 @@ export default function AdminProjectEditorPage() {
   const [retentionLimit, setRetentionLimit] = useState(5);
   const [sections, setSections] = useState<ProjectSectionDTO[]>([]);
   const [metrics, setMetrics] = useState<ProjectMetricDTO[]>([]);
+  const [dragMetricIdx, setDragMetricIdx] = useState<number | null>(null);
+  const [dragSectionIdx, setDragSectionIdx] = useState<number | null>(null);
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
+
+  const moveItem = <T,>(list: T[], from: number, to: number): T[] => {
+    if (to < 0 || to >= list.length || from === to) return list;
+    const copy = [...list];
+    const [item] = copy.splice(from, 1);
+    if (item === undefined) return list;
+    copy.splice(to, 0, item);
+    return copy;
+  };
 
   const [altText, setAltText] = useState('');
   const [caption, setCaption] = useState('');
@@ -87,6 +100,7 @@ export default function AdminProjectEditorPage() {
       setStartedOn(p.startedOn);
       setEndedOn(p.endedOn);
       setFeatured(p.featured);
+      setHomeMetricsLimit(p.homeMetricsLimit ?? 3);
       setShowRepoLink(p.showRepoLink);
       setLiveUrl(p.liveUrl);
       setDemoVideoUrl(p.demoVideoUrl);
@@ -135,6 +149,7 @@ export default function AdminProjectEditorPage() {
         startedOn,
         endedOn,
         featured,
+        homeMetricsLimit,
         showRepoLink,
         liveUrl,
         demoVideoUrl,
@@ -485,18 +500,56 @@ export default function AdminProjectEditorPage() {
 
         {/* Impact Metrics */}
         <div className="space-y-2 border-t border-console-line pt-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-xs font-semibold text-emerald">Impact Metrics</span>
-            <button
-              type="button"
-              onClick={() => setMetrics([...metrics, { id: crypto.randomUUID(), label: 'Latency', value: '<50ms', sortOrder: metrics.length }])}
-              className="font-mono text-xs text-emerald hover:underline"
-            >
-              + Add Metric
-            </button>
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-1.5 font-mono text-[11px] text-console-muted">
+                <span>Home preview:</span>
+                <select
+                  aria-label="Home metrics limit"
+                  value={homeMetricsLimit}
+                  onChange={(e) => setHomeMetricsLimit(Number(e.target.value))}
+                  className="rounded border border-console-line bg-console-input px-2 py-1 text-[11px] text-console-text"
+                >
+                  <option value={3}>3 metrics (default)</option>
+                  <option value={4}>4 metrics</option>
+                  <option value={5}>5 metrics</option>
+                  <option value={6}>6 metrics</option>
+                  <option value={0}>All metrics</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={() => setMetrics([...metrics, { id: crypto.randomUUID(), label: 'Latency', value: '<50ms', sortOrder: metrics.length }])}
+                className="font-mono text-xs text-emerald hover:underline"
+              >
+                + Add Metric
+              </button>
+            </div>
           </div>
           {metrics.map((m, idx) => (
-            <div key={m.id} className="flex gap-2">
+            <div
+              key={m.id}
+              draggable
+              onDragStart={() => setDragMetricIdx(idx)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {
+                if (dragMetricIdx !== null) {
+                  setMetrics(moveItem(metrics, dragMetricIdx, idx));
+                  setDragMetricIdx(null);
+                }
+              }}
+              onDragEnd={() => setDragMetricIdx(null)}
+              className={`flex items-center gap-2 rounded border border-transparent px-1 py-0.5 ${
+                dragMetricIdx === idx ? 'opacity-50' : ''
+              }`}
+            >
+              <span
+                title="Drag to reorder"
+                className="cursor-grab select-none px-1 font-mono text-xs text-console-dim active:cursor-grabbing"
+              >
+                ⋮⋮
+              </span>
               <input
                 value={m.label}
                 onChange={(e) => setMetrics(metrics.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))}
@@ -511,6 +564,24 @@ export default function AdminProjectEditorPage() {
               />
               <button
                 type="button"
+                disabled={idx === 0}
+                onClick={() => setMetrics(moveItem(metrics, idx, idx - 1))}
+                aria-label={`Move ${m.label || 'metric'} up`}
+                className="rounded border border-console-line px-2 py-1 font-mono text-xs text-console-muted hover:text-console-text disabled:opacity-30"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                disabled={idx === metrics.length - 1}
+                onClick={() => setMetrics(moveItem(metrics, idx, idx + 1))}
+                aria-label={`Move ${m.label || 'metric'} down`}
+                className="rounded border border-console-line px-2 py-1 font-mono text-xs text-console-muted hover:text-console-text disabled:opacity-30"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
                 onClick={() => setMetrics(metrics.filter((_, i) => i !== idx))}
                 className="px-2 font-mono text-xs text-danger"
               >
@@ -521,59 +592,118 @@ export default function AdminProjectEditorPage() {
         </div>
 
         {/* Case Study Sections */}
-        <div className="space-y-3 border-t border-console-line pt-4">
+        <div className="space-y-2.5 border-t border-console-line pt-4">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-xs font-semibold text-emerald">Case Study Sections</span>
+            <div>
+              <span className="font-mono text-xs font-semibold text-emerald">Case Study Sections</span>
+              <p className="font-mono text-[10px] text-console-dim">
+                Click any section to open the full Markdown &amp; Preview editor. Drag ⋮⋮ or use ↑ / ↓ to reorder.
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                const newId = crypto.randomUUID();
                 setSections([
                   ...sections,
-                  { id: crypto.randomUUID(), kind: 'problem', title: 'Problem', bodyMd: '', sortOrder: sections.length },
-                ])
-              }
+                  { id: newId, kind: 'problem', title: 'New Section', bodyMd: '', sortOrder: sections.length },
+                ]);
+                setEditingSectionId(newId);
+              }}
               className="font-mono text-xs text-emerald hover:underline"
             >
               + Add Section
             </button>
           </div>
-          {sections.map((sec, idx) => (
-            <div key={sec.id} className="space-y-2 rounded border border-console-line bg-console-input p-3">
-              <div className="flex gap-2">
-                <select
-                  value={sec.kind}
-                  onChange={(e) =>
-                    setSections(sections.map((x, i) => (i === idx ? { ...x, kind: e.target.value as SectionKind } : x)))
-                  }
-                  className="rounded border border-console-line bg-console px-2 py-1 font-mono text-xs text-console-text"
+          {sections.length === 0 ? (
+            <p className="rounded border border-dashed border-console-line px-4 py-6 text-center font-mono text-xs text-console-dim">
+              No case study sections yet. Click + Add Section to create one.
+            </p>
+          ) : (
+            sections.map((sec, idx) => {
+              const words = sec.bodyMd.trim() ? sec.bodyMd.trim().split(/\s+/).length : 0;
+              const preview = sec.bodyMd.replace(/\s+/g, ' ').trim();
+              return (
+                <div
+                  key={sec.id}
+                  draggable
+                  onDragStart={() => setDragSectionIdx(idx)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragSectionIdx !== null) {
+                      setSections(moveItem(sections, dragSectionIdx, idx));
+                      setDragSectionIdx(null);
+                    }
+                  }}
+                  onDragEnd={() => setDragSectionIdx(null)}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded border border-console-line bg-console-input px-3 py-2.5 transition-colors hover:border-emerald/40 ${
+                    dragSectionIdx === idx ? 'opacity-50' : ''
+                  }`}
                 >
-                  <option value="problem">problem</option>
-                  <option value="approach">approach</option>
-                  <option value="architecture">architecture</option>
-                  <option value="outcome">outcome</option>
-                  <option value="custom">custom</option>
-                </select>
-                <input
-                  value={sec.title}
-                  onChange={(e) => setSections(sections.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))}
-                  className="flex-1 rounded border border-console-line bg-console px-2.5 py-1 text-sm text-console-text"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSections(sections.filter((_, i) => i !== idx))}
-                  className="px-2 font-mono text-xs text-danger"
-                >
-                  Remove
-                </button>
-              </div>
-              <textarea
-                rows={4}
-                value={sec.bodyMd}
-                onChange={(e) => setSections(sections.map((x, i) => (i === idx ? { ...x, bodyMd: e.target.value } : x)))}
-                className="w-full rounded border border-console-line bg-console px-3 py-2 font-mono text-xs text-console-text"
-              />
-            </div>
-          ))}
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span
+                      title="Drag to reorder"
+                      className="cursor-grab select-none px-1 font-mono text-xs text-console-dim active:cursor-grabbing"
+                    >
+                      ⋮⋮
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditingSectionId(sec.id)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                    >
+                      <span className="shrink-0 rounded border border-console-line bg-console px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-emerald">
+                        {sec.kind}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-console-text">
+                          {sec.title || 'Untitled section'}
+                        </span>
+                        <span className="block truncate font-mono text-[11px] text-console-dim">
+                          {preview || 'Empty section — click to write'}
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="mr-1 font-mono text-[10px] text-console-dim">{words}w</span>
+                    <button
+                      type="button"
+                      onClick={() => setEditingSectionId(sec.id)}
+                      className="rounded border border-emerald/40 bg-emerald/15 px-2.5 py-1 font-mono text-[11px] text-emerald hover:bg-emerald/25"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => setSections(moveItem(sections, idx, idx - 1))}
+                      aria-label={`Move ${sec.title || 'section'} up`}
+                      className="rounded border border-console-line px-2 py-1 font-mono text-xs text-console-muted hover:text-console-text disabled:opacity-30"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === sections.length - 1}
+                      onClick={() => setSections(moveItem(sections, idx, idx + 1))}
+                      aria-label={`Move ${sec.title || 'section'} down`}
+                      className="rounded border border-console-line px-2 py-1 font-mono text-xs text-console-muted hover:text-console-text disabled:opacity-30"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSections(sections.filter((_, i) => i !== idx))}
+                      className="px-2 font-mono text-xs text-danger"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
 
         <div className="border-t border-console-line pt-4">
@@ -779,6 +909,15 @@ export default function AdminProjectEditorPage() {
         info={downloadInfo}
         repoName={detail.project.githubFullName}
         onClose={() => setDownloadInfo(null)}
+      />
+
+      <SectionEditorModal
+        section={sections.find((s) => s.id === editingSectionId) ?? null}
+        index={editingSectionId ? sections.findIndex((s) => s.id === editingSectionId) : null}
+        onClose={() => setEditingSectionId(null)}
+        onChange={(updated) =>
+          setSections(sections.map((s) => (s.id === updated.id ? updated : s)))
+        }
       />
     </main>
   );
