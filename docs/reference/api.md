@@ -48,7 +48,8 @@ The API discovers the installation ID automatically and stores it in `owner_auth
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/api/admin/settings` | Site settings and installation ID |
-| PUT | `/api/admin/settings` | Update settings and republish the manifest |
+| PUT | `/api/admin/settings` | Replace the core settings and republish the manifest |
+| PATCH | `/api/admin/settings` | Update selected settings or the installation ID |
 | POST | `/api/admin/site-media/presign` | Presigned upload for portrait, résumé, or OG image |
 | POST | `/api/admin/site-media` | Confirm a site media upload |
 | DELETE | `/api/admin/site-media/:kind` | Remove `avatar`, `resume`, or `og` |

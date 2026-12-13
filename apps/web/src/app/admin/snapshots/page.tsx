@@ -14,6 +14,15 @@ export default function SnapshotsPage() {
   const [error, setError] = useState<string | null>(null);
   const [downloadInfo, setDownloadInfo] = useState<SnapshotDownloadInfo | null>(null);
   const [downloadRepo, setDownloadRepo] = useState('repository');
+  const [pruneKeepLatest, setPruneKeepLatest] = useState(0);
+  const [pruneDays, setPruneDays] = useState('');
+  const [pruneBusy, setPruneBusy] = useState(false);
+  const [prunePreview, setPrunePreview] = useState<{
+    matched: number;
+    deletedCount: number;
+    bytesReclaimed: number;
+  } | null>(null);
+  const [pruneMessage, setPruneMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -49,11 +58,53 @@ export default function SnapshotsPage() {
     }
   };
 
+  const runPrune = async (dryRun: boolean) => {
+    const parsedDays = pruneDays.trim() ? Number(pruneDays) : undefined;
+    if (
+      parsedDays !== undefined &&
+      (!Number.isInteger(parsedDays) || parsedDays < 0 || parsedDays > 3650)
+    ) {
+      setError('Enter a whole number of days between 0 and 3650, or leave the age field blank.');
+      return;
+    }
+    setPruneBusy(true);
+    setError(null);
+    setPruneMessage(null);
+    try {
+      const result = await apiProxyFetch<{
+        matched: number;
+        deletedCount: number;
+        bytesReclaimed: number;
+      }>('admin/snapshots/prune', {
+        method: 'POST',
+        body: JSON.stringify({
+          status: 'failed',
+          keepLatest: pruneKeepLatest,
+          olderThanDays: parsedDays,
+          dryRun,
+        }),
+      });
+      if (dryRun) {
+        setPrunePreview(result);
+      } else {
+        setPrunePreview(null);
+        setPruneMessage(
+          `Deleted ${result.deletedCount} failed ${result.deletedCount === 1 ? 'snapshot' : 'snapshots'} and reclaimed ${formatBytes(result.bytesReclaimed)}.`
+        );
+        await load();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Cleanup failed');
+    } finally {
+      setPruneBusy(false);
+    }
+  };
+
   return (
     <main id="main-content" className="mx-auto max-w-[1200px]">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[2.4rem] leading-none text-console-text">Snapshot ledger.</h1>
+          <h1 className="font-display text-[2.4rem] leading-none text-console-text">Backup ledger.</h1>
           <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-console-dim">
             {rows.length} snapshots · {formatBytes(totals.stored)} stored · {totals.failed} failed · {totals.refs} with refs
           </p>
@@ -174,6 +225,96 @@ export default function SnapshotsPage() {
       <p className="mt-3 font-mono text-[8px] uppercase tracking-[0.12em] text-console-dim">
         Retention is per repository. Pruning runs after each successful snapshot.
       </p>
+
+      <section aria-labelledby="prune-heading" className="mt-8 border border-console-line bg-console p-5">
+        <div>
+          <h2 id="prune-heading" className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">
+            Prune failed snapshots
+          </h2>
+          <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-console-muted">
+            Failed snapshots have no usable bundle. Retention handles completed snapshots. This
+            cleanup removes failed rows only, after a preview.
+          </p>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-end gap-4">
+          <div>
+            <label htmlFor="pruneKeep" className="block font-mono text-[10px] uppercase tracking-[0.12em] text-console-dim">
+              Keep newest per repository
+            </label>
+            <select
+              id="pruneKeep"
+              value={pruneKeepLatest}
+              onChange={(event) => {
+                setPruneKeepLatest(Number(event.target.value));
+                setPrunePreview(null);
+              }}
+              className="mt-1 min-h-[38px] rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text"
+            >
+              {[0, 1, 2, 3, 5].map((value) => (
+                <option key={value} value={value}>{value}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="pruneDays" className="block font-mono text-[10px] uppercase tracking-[0.12em] text-console-dim">
+              Older than days (optional)
+            </label>
+            <input
+              id="pruneDays"
+              type="number"
+              min={0}
+              max={3650}
+              value={pruneDays}
+              placeholder="Any age"
+              onChange={(event) => {
+                setPruneDays(event.target.value);
+                setPrunePreview(null);
+              }}
+              className="mt-1 w-36 rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text focus:border-console-focus focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={pruneBusy}
+            onClick={() => void runPrune(true)}
+            className="min-h-[38px] rounded border border-console-line bg-console-elevated px-3.5 py-1.5 font-mono text-xs text-console-text transition-colors hover:border-emerald/50 hover:text-emerald disabled:opacity-50"
+          >
+            {pruneBusy ? 'Checking…' : 'Preview cleanup'}
+          </button>
+        </div>
+
+        {prunePreview && (
+          <div className="mt-4 border border-console-line bg-console-bg/40 p-3 font-mono text-[10px] text-console-muted">
+            <p>
+              {prunePreview.matched} failed {prunePreview.matched === 1 ? 'snapshot matches' : 'snapshots match'}.
+              Cleanup will delete {prunePreview.deletedCount} and reclaim {formatBytes(prunePreview.bytesReclaimed)}.
+            </p>
+            <button
+              type="button"
+              disabled={pruneBusy || prunePreview.deletedCount === 0}
+              onClick={() => {
+                if (
+                  confirm(
+                    `Delete ${prunePreview.deletedCount} failed snapshot records and their stored bundles? This cannot be undone.`
+                  )
+                ) {
+                  void runPrune(false);
+                }
+              }}
+              className="mt-3 min-h-[36px] rounded border border-danger/40 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-danger transition-colors hover:bg-danger/10 disabled:opacity-50"
+            >
+              Delete {prunePreview.deletedCount}
+            </button>
+          </div>
+        )}
+
+        {pruneMessage && (
+          <p className="mt-3 border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[10px] text-emerald">
+            {pruneMessage}
+          </p>
+        )}
+      </section>
 
       <SnapshotRestoreDialog
         info={downloadInfo}

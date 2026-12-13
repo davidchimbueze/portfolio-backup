@@ -28,12 +28,14 @@ Log in at `/admin` with a device passkey. From there you can:
 
 | Screen | What you can do |
 | --- | --- |
-| Overview | View project counts and backup health, and import repositories from GitHub |
-| Repositories | Edit a case study, sections, metrics, media, branches, and publish state |
-| Writing | Write notes and articles, publish or unpublish them, and enable a site notice |
-| Media | Browse uploaded assets and see where they are used |
-| Snapshots | Inspect backup history, download a bundle, and prune old snapshots |
-| Settings | Edit identity, contact details, availability, SEO, accent colour, portrait, and résumé |
+| Overview | View project counts, backup health, and backup volume |
+| Repositories | Connect GitHub, import repositories, edit case studies, and run manual backups |
+| Writing | Write notes and articles, manage site notices, and edit the writing page header |
+| Media | Upload the portrait, résumé, and social preview, and browse project media |
+| Site settings | Edit the profile, contact details, availability, search appearance, accent colour, and public layout |
+| Backups | Inspect backup history, download a bundle, and prune failed snapshots |
+
+The Site settings screen has three tabs. The Profile tab holds identity, biography, availability, and contact details. The Appearance tab holds the search title, search description, and accent colour. The Layout tab holds the hero copy, home page sections, header navigation, and footer.
 
 Importing a repository from GitHub does not publish it. You choose the visibility, branches, and content. A private repository cannot become public by accident. For projects, the demo seed only changes entries that are already public.
 

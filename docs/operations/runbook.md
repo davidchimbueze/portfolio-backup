@@ -13,7 +13,7 @@ Day-to-day operation of a live instance. Commands use the API environment unless
 
 ### Weekly
 
-- [ ] Review **Admin > Snapshots** for failed or unusually large rows.
+- [ ] Review **Admin > Backups** for failed or unusually large rows.
 - [ ] Confirm that the manifest reflects the latest published project.
 - [ ] Check storage growth and the number of bundles per repository.
 
@@ -37,7 +37,7 @@ If the page does not refresh, check `REVALIDATE_SECRET` and confirm that the API
 
 ### Force a sync
 
-Press **Sync** in **Admin > Overview**, or run:
+Press **Sync** in **Admin > Repositories**, or run:
 
 ```bash
 curl -X POST https://<api-host>/api/admin/projects/<id>/sync \
@@ -60,7 +60,7 @@ curl -X DELETE https://<api-host>/api/admin/sync/queue/<projectId> \
 
 ### Prune snapshots
 
-Use the Snapshots screen, or run:
+Use the Backups screen. Preview the cleanup, then confirm the deletion. The screen targets failed snapshots. To target other rows, run:
 
 ```bash
 curl -X POST https://<api-host>/api/admin/snapshots/prune \
@@ -73,7 +73,7 @@ Pruning is destructive. Export first if a snapshot matters. The default request 
 
 ### Download a bundle
 
-Select **Download** in **Admin > Snapshots**, or run:
+Select **Download** in **Admin > Backups**, or run:
 
 ```bash
 curl -L https://<api-host>/api/admin/snapshots/<id>/download \
@@ -142,7 +142,7 @@ Then register again at `/admin/login` with `BOOTSTRAP_SETUP_TOKEN`. If the token
 
 ### Storage is full or expensive
 
-- Prune old snapshots.
+- Prune failed snapshots in Admin > Backups.
 - Lower retention.
 - Move bundles to a cheaper bucket.
 - Run `dedupe:snapshots` to find duplicates.

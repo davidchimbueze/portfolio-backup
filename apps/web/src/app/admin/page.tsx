@@ -6,48 +6,8 @@ import type { AdminProjectDTO } from '@portfolio/shared';
 import { apiProxyFetch } from '@/lib/api';
 import { projectCompleteness } from '@/lib/completeness';
 
-const ADMIN_PAGES = [
-  {
-    href: '/admin/repositories',
-    title: 'Repositories',
-    eyebrow: 'GitHub & Projects',
-    description: 'Import repositories, edit case studies, toggle visibility, and trigger manual backups.',
-  },
-  {
-    href: '/admin/snapshots',
-    title: 'Snapshots',
-    eyebrow: 'Backup Ledger',
-    description: 'Inspect stored git bundles, verify branch refs, and download restore archives.',
-  },
-  {
-    href: '/admin/media',
-    title: 'Media',
-    eyebrow: 'Asset Library',
-    description: 'Review uploaded covers, architecture diagrams, and gallery assets across projects.',
-  },
-  {
-    href: '/admin/writing',
-    title: 'Writing',
-    eyebrow: 'Notes & Notices',
-    description: 'Publish engineering notes and manage site-wide notice popups.',
-  },
-  {
-    href: '/admin/structure',
-    title: 'Public Layout',
-    eyebrow: 'Page Skeleton',
-    description: 'Reorder or toggle home sections, edit headings, and customize header & footer navigation.',
-  },
-  {
-    href: '/admin/settings',
-    title: 'Settings',
-    eyebrow: 'Identity & App',
-    description: 'Update hero headline, bio, portrait, contact links, availability, and GitHub App ID.',
-  },
-];
-
 export default function AdminDashboardPage() {
   const [projects, setProjects] = useState<AdminProjectDTO[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -63,20 +23,6 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
-
-  const handleSyncAll = async () => {
-    setError(null);
-    setMessage(null);
-    try {
-      await Promise.all(
-        projects.map((p) => apiProxyFetch(`admin/projects/${p.id}/sync`, { method: 'POST' }))
-      );
-      setMessage(`Queued manual backup sync for ${projects.length} repositories.`);
-      await loadData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sync all failed');
-    }
-  };
 
   const stats = useMemo(() => {
     const published = projects.filter((p) => p.publishState === 'published').length;
@@ -104,32 +50,20 @@ export default function AdminDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleSyncAll}
-            className="min-h-[38px] rounded-[2px] bg-emerald px-4 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-console-bg transition-colors hover:bg-emerald/90"
-          >
-            Sync all
-          </button>
           <Link
             href="/admin/repositories"
-            className="min-h-[38px] inline-flex items-center rounded-[2px] border border-console-line px-4 py-2 font-mono text-[10px] uppercase tracking-[0.1em] text-console-muted transition-colors hover:border-emerald/50 hover:text-emerald"
+            className="min-h-[38px] inline-flex items-center rounded-[2px] bg-emerald px-4 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-console-bg transition-colors hover:bg-emerald/90"
           >
-            Manage repositories →
+            Open repositories →
           </Link>
         </div>
       </header>
 
-      {(error || message) && (
-        <div className="mt-5 space-y-2">
-          {error && (
-            <p role="alert" className="border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-[10px] text-danger">
-              {error}
-            </p>
-          )}
-          {message && (
-            <p className="border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[10px] text-emerald">{message}</p>
-          )}
+      {error && (
+        <div className="mt-5">
+          <p role="alert" className="border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-[10px] text-danger">
+            {error}
+          </p>
         </div>
       )}
 
@@ -140,33 +74,6 @@ export default function AdminDashboardPage() {
         <Stat label="Healthy backups" value={stats.healthy} note={`${stats.avgComplete}% avg. complete`} tone="emerald" />
         <Stat label="Failed backups" value={stats.failed} note={stats.failed === 0 ? 'none in 30 days' : 'needs attention'} tone={stats.failed > 0 ? 'danger' : 'dim'} />
       </dl>
-
-      {/* Admin Pages Directory */}
-      <section aria-labelledby="directory-heading" className="mt-8">
-        <h2 id="directory-heading" className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">
-          Admin sections
-        </h2>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {ADMIN_PAGES.map((page) => (
-            <Link
-              key={page.href}
-              href={page.href}
-              className="group flex flex-col justify-between border border-console-line bg-console p-5 transition-colors hover:border-emerald/50 hover:bg-console-elevated/60"
-            >
-              <div>
-                <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-emerald">{page.eyebrow}</p>
-                <h3 className="mt-2 font-display text-2xl leading-tight text-console-text transition-colors group-hover:text-emerald">
-                  {page.title} <span aria-hidden="true" className="text-base opacity-0 transition-opacity group-hover:opacity-100">→</span>
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-console-muted">{page.description}</p>
-              </div>
-              <span className="mt-4 font-mono text-[9px] uppercase tracking-[0.14em] text-console-dim group-hover:text-emerald">
-                Open {page.title} →
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
 
       {/* Volume */}
       <section aria-labelledby="volume-heading" className="mt-8 border border-console-line bg-console p-5">

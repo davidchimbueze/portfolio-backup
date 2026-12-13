@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - Media display controls: fit mode, frame background, and intrinsic dimensions. Home page covers keep their natural proportions.
 - Editable hero title and an optional public bio on the About section.
 - Repository media picker and a paginated repository list in the admin console.
+- Site settings screen with Profile, Appearance, and Layout tabs.
+- Search title, search description, accent colour, and social preview controls.
+- GitHub connection panel on the Repositories screen.
+- Failed snapshot cleanup with a preview step on the Backups screen.
 
 ### Changed
 
@@ -19,6 +23,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - Admin sidebar owner name and initials come from site settings.
 - Public contact email is validated.
 - Personal references removed from tests and documentation.
+- Site media now lives on the Media screen. The writing page header now lives on the Writing screen.
+- The admin sidebar groups screens as Portfolio, Site, and Operations.
 
 ### Removed
 

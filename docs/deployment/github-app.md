@@ -48,13 +48,13 @@ The API unescapes `\n` before it signs the JWT. Keep the key out of git and out 
 
 Install the App on your account. Choose **Only select repositories** (recommended) or all repositories.
 
-The API discovers the installation ID automatically the first time you open **Admin > Overview** or request the repository list. It stores the ID in `owner_auth.github_installation_id`.
+The API discovers the installation ID automatically the first time you open **Admin > Repositories** or request the repository list. It stores the ID in `owner_auth.github_installation_id`. You can set or replace the ID in the GitHub connection panel on the Repositories screen.
 
 If you add repositories later, update the installation in GitHub. No redeploy is needed.
 
 ## 4. Verify
 
-1. Open **Admin > Overview**.
+1. Open **Admin > Repositories**.
 2. The repository list populates.
 3. Import a repository.
 4. Press **Sync** and confirm that a snapshot appears.

@@ -2,7 +2,12 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AdminProjectDTO, GitHubRepoDTO, ProjectVisibility } from '@portfolio/shared';
+import type {
+  AdminProjectDTO,
+  GitHubRepoDTO,
+  ProjectVisibility,
+  SiteSettingsDTO,
+} from '@portfolio/shared';
 import { AdminRepoTable } from '@/components/AdminRepoTable';
 import { apiProxyFetch } from '@/lib/api';
 
@@ -18,6 +23,9 @@ export default function AdminRepositoriesPage() {
   const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [installationId, setInstallationId] = useState('');
+  const [connectionBusy, setConnectionBusy] = useState(false);
+  const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -58,6 +66,39 @@ export default function AdminRepositoriesPage() {
     void loadData();
     void loadRepos();
   }, [loadData, loadRepos]);
+
+  useEffect(() => {
+    apiProxyFetch<SiteSettingsDTO & { githubInstallationId: number | null }>('admin/settings')
+      .then((data) =>
+        setInstallationId(data.githubInstallationId ? String(data.githubInstallationId) : '')
+      )
+      .catch(() => undefined);
+  }, []);
+
+  const saveConnection = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setConnectionMessage(null);
+    setError(null);
+    const trimmed = installationId.trim();
+    const parsed = trimmed ? Number(trimmed) : null;
+    if (parsed !== null && (!Number.isInteger(parsed) || parsed <= 0)) {
+      setError('Enter a positive whole number for the installation ID, or leave it blank.');
+      return;
+    }
+    setConnectionBusy(true);
+    try {
+      await apiProxyFetch('admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({ githubInstallationId: parsed }),
+      });
+      setConnectionMessage('GitHub connection saved. Repository lists will use the new installation.');
+      await loadRepos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save the GitHub connection');
+    } finally {
+      setConnectionBusy(false);
+    }
+  };
 
   const filteredRepos = useMemo(() => {
     const needle = repoQuery.trim().toLowerCase();
@@ -221,6 +262,47 @@ export default function AdminRepositoriesPage() {
         </div>
       )}
 
+      <section aria-labelledby="connection-heading" className="border border-console-line bg-console p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 id="connection-heading" className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">
+              GitHub connection
+            </h2>
+            <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-console-muted">
+              The installation ID links this console to your GitHub App. The API normally discovers it
+              during setup. Set it here when you move to a new installation.
+            </p>
+          </div>
+          <form onSubmit={saveConnection} className="flex flex-wrap items-end gap-2">
+            <div>
+              <label htmlFor="installationId" className="block font-mono text-[10px] uppercase tracking-[0.12em] text-console-dim">
+                Installation ID
+              </label>
+              <input
+                id="installationId"
+                value={installationId}
+                onChange={(event) => setInstallationId(event.target.value)}
+                placeholder="12345678"
+                inputMode="numeric"
+                className="mt-1 w-48 rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text focus:border-console-focus focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={connectionBusy}
+              className="min-h-[38px] rounded border border-console-line bg-console-elevated px-3.5 py-1.5 font-mono text-xs text-console-text transition-colors hover:border-emerald/50 hover:text-emerald disabled:opacity-50"
+            >
+              {connectionBusy ? 'Saving…' : 'Save connection'}
+            </button>
+          </form>
+        </div>
+        {connectionMessage && (
+          <p className="mt-3 border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[10px] text-emerald">
+            {connectionMessage}
+          </p>
+        )}
+      </section>
+
       {/* Repositories Table */}
       <section aria-labelledby="repos-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-3 pb-3">
@@ -228,7 +310,7 @@ export default function AdminRepositoriesPage() {
             Connected repositories
           </h2>
           <Link href="/admin/snapshots" className="font-mono text-[8px] uppercase tracking-[0.12em] text-emerald transition-colors hover:text-console-text">
-            Snapshot ledger →
+            Backup ledger →
           </Link>
         </div>
         <AdminRepoTable

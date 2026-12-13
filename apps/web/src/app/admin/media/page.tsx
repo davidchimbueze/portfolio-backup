@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AdminMediaRowDTO } from '@portfolio/shared';
+import { SiteMediaPanel } from '@/components/admin/SiteMediaPanel';
 import { apiProxyFetch } from '@/lib/api';
 
 type Row = AdminMediaRowDTO;
@@ -46,12 +47,14 @@ export default function MediaPage() {
           </p>
         </div>
         <Link
-          href="/admin#repositories"
+          href="/admin/repositories"
           className="min-h-[38px] rounded-[2px] border border-console-line px-4 py-2 font-mono text-[10px] uppercase tracking-[0.1em] text-console-muted transition-colors hover:border-emerald/50 hover:text-emerald"
         >
           Add from a repository →
         </Link>
       </header>
+
+      <SiteMediaPanel />
 
       {error && (
         <p role="alert" className="mt-5 border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-[10px] text-danger">
@@ -66,7 +69,7 @@ export default function MediaPage() {
       ) : rows.length === 0 ? (
         <section className="mt-8 border border-console-line bg-console">
           <div className="border-b border-console-line px-5 py-4">
-            <h2 className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">All media</h2>
+            <h2 className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">Project media</h2>
           </div>
           <div className="px-5 py-16 text-center">
             <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">0 assets</p>
@@ -76,7 +79,7 @@ export default function MediaPage() {
               mark it as the public cover.
             </p>
             <Link
-              href="/admin#repositories"
+              href="/admin/repositories"
               className="mt-6 inline-flex min-h-[38px] items-center rounded-[2px] bg-emerald px-4 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-console-bg"
             >
               Open repositories
@@ -86,7 +89,7 @@ export default function MediaPage() {
       ) : (
         <section className="mt-8">
           <div className="flex items-baseline justify-between pb-3">
-            <h2 className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">All media</h2>
+            <h2 className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">Project media</h2>
             <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-console-dim">
               {rows.length} assets
             </span>

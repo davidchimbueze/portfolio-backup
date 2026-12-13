@@ -1,7 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { AdminPostDTO, PostKind } from '@portfolio/shared';
+import {
+  resolvePublicLayout,
+  type AdminPostDTO,
+  type PostKind,
+  type PublicLayoutConfig,
+  type SiteSettingsDTO,
+} from '@portfolio/shared';
 import { apiProxyFetch } from '@/lib/api';
 
 interface FormState {
@@ -39,6 +45,12 @@ export default function AdminWritingPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [layout, setLayout] = useState<PublicLayoutConfig | null>(null);
+  const [writingEyebrow, setWritingEyebrow] = useState('Writing');
+  const [writingHeading, setWritingHeading] = useState('Notes, in public.');
+  const [writingSubtitle, setWritingSubtitle] = useState('');
+  const [pageBusy, setPageBusy] = useState(false);
+  const [pageMessage, setPageMessage] = useState<string | null>(null);
 
   const loadPosts = useCallback(async () => {
     try {
@@ -52,6 +64,48 @@ export default function AdminWritingPage() {
   useEffect(() => {
     void loadPosts();
   }, [loadPosts]);
+
+  useEffect(() => {
+    apiProxyFetch<SiteSettingsDTO>('admin/settings')
+      .then((data) => {
+        const resolved = resolvePublicLayout(data.publicLayout);
+        setLayout(resolved);
+        setWritingEyebrow(resolved.writingPage?.eyebrow ?? 'Writing');
+        setWritingHeading(resolved.writingPage?.heading ?? 'Notes, in public.');
+        setWritingSubtitle(resolved.writingPage?.subtitle ?? '');
+      })
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : 'Failed to load the writing page header')
+      );
+  }, []);
+
+  const saveWritingPage = async () => {
+    if (!layout) return;
+    setPageBusy(true);
+    setError(null);
+    setPageMessage(null);
+    try {
+      const response = await apiProxyFetch<{ publicLayout: PublicLayoutConfig }>('admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          publicLayout: {
+            ...layout,
+            writingPage: {
+              eyebrow: writingEyebrow,
+              heading: writingHeading,
+              subtitle: writingSubtitle,
+            },
+          },
+        }),
+      });
+      setLayout(resolvePublicLayout(response.publicLayout));
+      setPageMessage('Writing page header saved and public manifest updated.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save the writing page header');
+    } finally {
+      setPageBusy(false);
+    }
+  };
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -313,6 +367,68 @@ export default function AdminWritingPage() {
           </li>
         ))}
       </ul>
+
+      <section className="space-y-4 border border-console-line bg-console p-6">
+        <div>
+          <h2 className="text-base font-semibold text-console-text">Writing page header</h2>
+          <p className="mt-1 font-mono text-xs text-console-dim">
+            These values appear at the top of the public /writing page.
+          </p>
+        </div>
+
+        {pageMessage && (
+          <p className="border border-emerald/40 bg-emerald/10 p-3 font-mono text-xs text-emerald">
+            {pageMessage}
+          </p>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="writingEyebrow" className="block font-mono text-xs text-console-muted">
+              Eyebrow Label
+            </label>
+            <input
+              id="writingEyebrow"
+              value={writingEyebrow}
+              maxLength={80}
+              onChange={(event) => setWritingEyebrow(event.target.value)}
+              className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text focus:border-console-focus focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="writingHeading" className="block font-mono text-xs text-console-muted">
+              Page Heading
+            </label>
+            <input
+              id="writingHeading"
+              value={writingHeading}
+              maxLength={160}
+              onChange={(event) => setWritingHeading(event.target.value)}
+              className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text focus:border-console-focus focus:outline-none"
+            />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="writingSubtitle" className="block font-mono text-xs text-console-muted">
+            Subtitle
+          </label>
+          <input
+            id="writingSubtitle"
+            value={writingSubtitle}
+            maxLength={300}
+            onChange={(event) => setWritingSubtitle(event.target.value)}
+            className="mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text focus:border-console-focus focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => void saveWritingPage()}
+          disabled={pageBusy || !layout}
+          className="min-h-[40px] rounded bg-emerald px-4 py-2 font-mono text-xs font-semibold text-console-bg disabled:opacity-50"
+        >
+          {pageBusy ? 'Saving…' : 'Save page header'}
+        </button>
+      </section>
     </main>
   );
 }

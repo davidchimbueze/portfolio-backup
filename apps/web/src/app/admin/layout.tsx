@@ -10,11 +10,10 @@ import { apiProxyFetch } from '@/lib/api';
 const BREADCRUMB: Record<string, string> = {
   '/admin': 'Overview',
   '/admin/repositories': 'Repositories',
-  '/admin/snapshots': 'Snapshots',
+  '/admin/snapshots': 'Backups',
   '/admin/media': 'Media',
   '/admin/writing': 'Writing',
-  '/admin/structure': 'Public Layout',
-  '/admin/settings': 'Settings',
+  '/admin/site': 'Site settings',
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -51,7 +50,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const section = pathname.startsWith('/admin/projects')
     ? 'Repository'
-    : (BREADCRUMB[pathname] ?? 'Console');
+    : pathname.startsWith('/admin/site')
+      ? 'Site settings'
+      : (BREADCRUMB[pathname] ?? 'Console');
 
   return (
     <AdminThemeProvider>

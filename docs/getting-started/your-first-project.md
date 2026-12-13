@@ -10,7 +10,7 @@ This walkthrough takes a repository from outside the system to a published case 
 
 ## 1. Import the repository
 
-Open **Admin > Overview**. Find the repository in the import list. Choose an import mode from the table, then select **Import**.
+Open **Admin > Repositories**. Find the repository in the import list. Choose an import mode from the table, then select **Import**.
 
 | Field | Meaning |
 | --- | --- |
@@ -25,7 +25,7 @@ Importing does not publish anything.
 
 ## 2. Edit the case study
 
-Open the project from **Admin > Overview** or **Admin > Repositories**.
+Open the project from **Admin > Repositories**.
 
 The editor is organised around the public page:
 
@@ -73,7 +73,7 @@ The API creates a snapshot when:
 - The poller notices a change every six hours.
 - You press **Sync** on the project.
 
-Open **Admin > Snapshots** to see the history, size, branch heads, and status. The API verifies each completed snapshot and stores it in the private bucket.
+Open **Admin > Backups** to see the history, size, branch heads, and status. The API verifies each completed snapshot and stores it in the private bucket.
 
 ## 7. Write something
 
@@ -86,10 +86,10 @@ Publish the post to include it in the manifest and RSS feed.
 
 ## Checklist before launch
 
-- [ ] Site settings: name, headline, bio, location, availability, public email.
-- [ ] Portrait, résumé, and Open Graph image uploaded.
-- [ ] SEO title and description set.
-- [ ] Accent colour chosen and checked in Light and Dark console themes.
+- [ ] Site settings > Profile: name, headline, bio, location, availability, public email.
+- [ ] Media: portrait, résumé, and social preview uploaded.
+- [ ] Site settings > Appearance: SEO title, SEO description, and accent colour set.
+- [ ] Site settings > Layout: hero copy, section order, navigation, and footer checked.
 - [ ] Featured project is the one you want visitors to see first.
 - [ ] Contact links work.
 - [ ] RSS and sitemap load.

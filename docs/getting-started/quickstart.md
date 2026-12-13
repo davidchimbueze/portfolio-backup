@@ -129,7 +129,7 @@ For local development, the webhook cannot reach your machine unless you use a tu
 
 ## 9. Import a project
 
-1. Open **Admin > Overview**.
+1. Open **Admin > Repositories**.
 2. Find the repository in the import list.
 3. Choose **Showcase** or **Backup only**, then select **Import**.
 4. The project stays private and unpublished.
@@ -160,7 +160,7 @@ Then check:
 - <http://localhost:3000> renders the public site.
 - <http://localhost:3000/admin> loads after login.
 - <http://localhost:4000/health> responds with `{ "ok": true }`.
-- A manual sync creates a snapshot in **Admin > Snapshots**.
+- A manual sync creates a snapshot in **Admin > Backups**.
 
 ## Troubleshooting
 

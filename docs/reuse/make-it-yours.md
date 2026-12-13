@@ -8,25 +8,25 @@ Follow [Quickstart](../getting-started/quickstart.md) and register a passkey. Co
 
 ## 2. Replace the demo profile
 
-The seed contains fictional data. Replace it in Admin > Settings:
+The seed contains fictional data. Replace it in Admin > Site settings > Profile:
 
 | Field | Notes |
 | --- | --- |
 | Owner name | Used in the sidebar, metadata fallback, and manifest |
 | Headline | Short role line |
-| Tagline | One or two sentences |
+| Hero headline and tagline | Site settings > Layout |
 | Bio | Markdown |
-| Location, timezone | Free text |
+| Location, timezone | Selected from a list. A saved free-text value stays available |
 | Availability | Open, limited, or unavailable, plus a note |
 | Public email | Validated. Leave blank to hide the email action |
 | Booking URL | Optional |
 | Skills | Used in the contact panel |
 | Contact links | Label and URL pairs |
-| SEO title and description | Fallbacks exist if blank |
-| Accent colour | Hex value |
-| Portrait, résumé, OG image | Uploaded in Settings |
+| SEO title and description | Site settings > Appearance. Fallbacks exist if blank |
+| Accent colour | Site settings > Appearance. Six-digit hex value |
+| Portrait, résumé, social preview | Uploaded in Media |
 
-Then open the public home page and check the metadata title, contact panel, and mobile layout.
+Then open the public home page and check the metadata title, contact panel, and mobile layout. Use the Layout tab in Site settings to change section order, navigation links, and footer text.
 
 ## 3. Replace the demo content
 
@@ -41,7 +41,7 @@ For projects, the seed only changes entries that are already public. It never ch
 ## 4. Import your work
 
 1. Install the GitHub App ([guide](../deployment/github-app.md)).
-2. Import repositories from Admin > Overview.
+2. Import repositories from Admin > Repositories.
 3. Set the visibility, branches, and content import options.
 4. Edit and publish.
 

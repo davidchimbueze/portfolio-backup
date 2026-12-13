@@ -105,7 +105,10 @@ export const updateSiteSettingsSchema = z.object({
   contactLinks: z.array(contactLinkSchema).max(20),
   seoTitle: z.string().max(160).optional(),
   seoDescription: z.string().max(300).optional(),
-  themeAccent: z.string().max(32).optional(),
+  themeAccent: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Use a six-digit hex colour, for example #C13822')
+    .optional(),
   publicLayout: publicLayoutSchema.optional(),
   githubInstallationId: z.number().int().positive().nullable().optional(),
 });

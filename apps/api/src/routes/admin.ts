@@ -215,6 +215,36 @@ function siteMediaColumn(kind: SiteMediaKind): 'avatarObjectKey' | 'resumeObject
   return 'ogImageObjectKey';
 }
 
+function mapSiteSettings(
+  settings: typeof siteSettings.$inferSelect,
+  storage: StorageClient
+): Record<string, unknown> {
+  return {
+    ownerName: settings.ownerName,
+    headline: settings.headline,
+    heroTitle: settings.heroTitle,
+    tagline: settings.tagline,
+    bioMd: settings.bioMd,
+    showBio: settings.showBio,
+    location: settings.location,
+    timezone: settings.timezone,
+    availabilityStatus: settings.availabilityStatus,
+    availabilityNote: settings.availabilityNote,
+    emailPublic: settings.emailPublic,
+    bookingUrl: settings.bookingUrl,
+    skills: settings.skills,
+    contactLinks: settings.contactLinks,
+    seoTitle: settings.seoTitle,
+    seoDescription: settings.seoDescription,
+    themeAccent: settings.themeAccent,
+    avatarUrl: settings.avatarObjectKey ? storage.getPublicUrl(settings.avatarObjectKey) : '',
+    resumeUrl: settings.resumeObjectKey ? storage.getPublicUrl(settings.resumeObjectKey) : '',
+    ogImageUrl: settings.ogImageObjectKey ? storage.getPublicUrl(settings.ogImageObjectKey) : '',
+    publicLayout: resolvePublicLayout(settings.publicLayout),
+    updatedAt: settings.updatedAt.toISOString(),
+  };
+}
+
 export async function registerAdminRoutes(
   app: FastifyInstance,
   db: Database,
@@ -378,29 +408,42 @@ export async function registerAdminRoutes(
     }
 
     await publishAndRevalidate(db, storage, []);
+    return mapSiteSettings(updated!, storage);
+  });
+
+  // Partial updates keep each admin screen focused on its own fields. The full
+  // PUT contract remains available for clients that send every setting at once.
+  app.patch('/api/admin/settings', async (request, reply) => {
+    const parsed = updateSiteSettingsSchema.partial().safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+    const { githubInstallationId, ...fields } = parsed.data;
+    if (Object.keys(fields).length === 0 && githubInstallationId === undefined) {
+      return reply.code(400).send({ error: 'Provide at least one setting to update' });
+    }
+
+    const [updated] = await db
+      .insert(siteSettings)
+      .values({ id: 1, ...fields, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: siteSettings.id,
+        set: { ...fields, updatedAt: new Date() },
+      })
+      .returning();
+
+    if (githubInstallationId !== undefined) {
+      await db
+        .update(ownerAuth)
+        .set({ githubInstallationId, updatedAt: new Date() })
+        .where(eq(ownerAuth.id, 1));
+    }
+
+    await publishAndRevalidate(db, storage, []);
+    const [owner] = await db.select().from(ownerAuth).where(eq(ownerAuth.id, 1));
     return {
-      ownerName: updated!.ownerName,
-      headline: updated!.headline,
-      heroTitle: updated!.heroTitle,
-      tagline: updated!.tagline,
-      bioMd: updated!.bioMd,
-      showBio: updated!.showBio,
-      location: updated!.location,
-      timezone: updated!.timezone,
-      availabilityStatus: updated!.availabilityStatus,
-      availabilityNote: updated!.availabilityNote,
-      emailPublic: updated!.emailPublic,
-      bookingUrl: updated!.bookingUrl,
-      skills: updated!.skills,
-      contactLinks: updated!.contactLinks,
-      seoTitle: updated!.seoTitle,
-      seoDescription: updated!.seoDescription,
-      themeAccent: updated!.themeAccent,
-      avatarUrl: updated!.avatarObjectKey ? storage.getPublicUrl(updated!.avatarObjectKey) : '',
-      resumeUrl: updated!.resumeObjectKey ? storage.getPublicUrl(updated!.resumeObjectKey) : '',
-      ogImageUrl: updated!.ogImageObjectKey ? storage.getPublicUrl(updated!.ogImageObjectKey) : '',
-      publicLayout: resolvePublicLayout(updated!.publicLayout),
-      updatedAt: updated!.updatedAt.toISOString(),
+      ...mapSiteSettings(updated!, storage),
+      githubInstallationId: owner?.githubInstallationId ?? null,
     };
   });
 

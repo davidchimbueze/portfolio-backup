@@ -53,7 +53,7 @@ There is no analytics, tracking pixel, or third-party script in the app itself.
 
 The system can use two email addresses:
 
-- Public contact email: editable in Admin > Settings. It appears in the contact panel and the manifest. It is never used for login.
+- Public contact email: editable in Admin > Site settings > Profile. It appears in the contact panel and the manifest. It is never used for login.
 - Alert email: configured with `ALERT_EMAIL_TO` and `RESEND_API_KEY` on the API. It receives backup and export failure notices and is never published.
 
 The system has no owner login email because authentication uses passkeys only.
