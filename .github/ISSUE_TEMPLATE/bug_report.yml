@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a bug. Please do not include secrets,
-        personal data, database dumps, or private repository contents in this issue.
+        Report the bug in this issue. Do not include secrets, personal data,
+        database dumps, or private repository contents.
 
   - type: dropdown
     id: area
@@ -28,7 +28,7 @@ body:
     id: what-happened
     attributes:
       label: What happened
-      description: A clear description of the behaviour you saw, and what you expected instead.
+      description: Describe the behaviour that you saw and the behaviour that you expected.
     validations:
       required: true
 
@@ -37,9 +37,9 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Go to ...
-        2. Click ...
-        3. See ...
+        1. Open <page>.
+        2. Select <control>.
+        3. Observe <result>.
     validations:
       required: true
 

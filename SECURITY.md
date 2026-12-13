@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-This is a single-owner self-hosted project. Security fixes land on the default branch and in the latest release. There is no long-term support for older tags.
+This is a single-owner self-hosted project. Security fixes go to the default branch and the latest release. Older tags do not receive long-term support.
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue** for a security problem.
+Do not open a public issue for a security problem.
 
-Use GitHub's private vulnerability reporting:
+Use GitHub private vulnerability reporting:
 
 1. Go to the repository's **Security** tab.
 2. Choose **Report a vulnerability**.
@@ -48,18 +48,18 @@ Out of scope:
 
 ## Security model summary
 
-- Passkey-only authentication; no password and no login email.
-- Session cookie signed with `SESSION_SECRET`; HttpOnly.
-- Owner API token stored as a SHA-256 hash.
-- Admin routes require a session or owner token.
+- Passkey-only authentication. The system stores no password and no login email.
+- The session cookie is signed with `SESSION_SECRET` and uses HttpOnly.
+- The owner API token is stored as a SHA-256 hash.
+- Admin routes require a session or an owner token.
 - GitHub webhooks require a valid `X-Hub-Signature-256`.
 - Private media and repository bundles never enter the public bucket.
 - Monthly exports are encrypted with `age` before upload.
-- Bundles are verified before upload and before restore.
+- The API verifies bundles before upload and before restore.
 
 ## Hardening checklist for operators
 
-- Use HTTPS everywhere; WebAuthn requires it outside `localhost`.
+- Use HTTPS everywhere. WebAuthn requires HTTPS outside `localhost`.
 - Use unique random values for every secret.
 - Limit the GitHub App to `Contents: Read` and `Metadata: Read`.
 - Limit storage keys to the two buckets.

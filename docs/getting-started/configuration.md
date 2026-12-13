@@ -1,6 +1,6 @@
 # Configuration
 
-All runtime configuration comes from environment variables. `.env.example` is the canonical list; this page explains what each group does.
+All runtime configuration comes from environment variables. `.env.example` is the canonical list. This page explains each group.
 
 ## API (`apps/api`)
 
@@ -18,8 +18,8 @@ All runtime configuration comes from environment variables. `.env.example` is th
 | Variable | Required | Description |
 | --- | --- | --- |
 | `BOOTSTRAP_SETUP_TOKEN` | Yes | One-time token used to register the first passkey |
-| `RP_ID` | Yes | WebAuthn relying-party ID, e.g. `localhost` or `portfolio.example.com` |
-| `RP_ORIGIN` | Yes | Full origin of the web app, e.g. `https://portfolio.example.com` |
+| `RP_ID` | Yes | WebAuthn relying-party ID, for example `localhost` or `portfolio.example.com` |
+| `RP_ORIGIN` | Yes | Full origin of the web app, for example `https://portfolio.example.com`. The web app also reads it. |
 | `SESSION_SECRET` | Yes | Signs the session cookie; use 64 random bytes |
 | `ADMIN_API_TOKEN_HASH` | No | SHA-256 hex of an owner API token for automation |
 
@@ -43,13 +43,13 @@ All runtime configuration comes from environment variables. `.env.example` is th
 | `S3_ACCESS_KEY_ID` | Yes* | Access key |
 | `S3_SECRET_ACCESS_KEY` | Yes* | Secret key |
 
-\* When using Neon Object Storage with `neon deploy` / `neon env pull`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` are injected automatically. The explicit `S3_*` variables are overrides for R2, B2, MinIO, or another provider.
+\* With Neon Object Storage and `neon deploy` / `neon env pull`, the `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` variables are injected automatically. The code reads the `AWS_*` variables first. Use the explicit `S3_*` variables for R2, B2, MinIO, or another provider when the `AWS_*` variables are absent.
 
 ### Revalidation
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `REVALIDATE_SECRET` | Yes | Shared secret sent to the web app's `/api/revalidate` endpoint |
+| `REVALIDATE_SECRET` | Yes | Shared secret sent to the web app `/api/revalidate` endpoint |
 | `WEB_BASE_URL` | Yes | Origin of the web app, used for revalidation and links |
 
 ### Offsite export (optional)
@@ -61,9 +61,9 @@ All runtime configuration comes from environment variables. `.env.example` is th
 | `EXPORT_CRON` | No (default `0 3 1 * *`) | Cron expression for the export |
 | `EXPORT_KEEP_MONTHS` | No (default `6`) | Monthly folders retained after a successful upload |
 | `EXPORT_LATEST` | No (default `1`) | Newest snapshots per repository to include |
-| `EXPORT_TIMEZONE` | No | Timezone for the cron schedule |
+| `EXPORT_TIMEZONE` | No | Timezone for the cron schedule. Defaults to the server local time. |
 | `B2_ENDPOINT` | For export | B2 S3-compatible endpoint |
-| `B2_REGION` | For export | B2 region, e.g. `us-west-004` |
+| `B2_REGION` | For export | B2 region, for example `us-west-004` |
 | `B2_BUCKET` | For export | Private B2 bucket |
 | `B2_KEY_ID` | For export | Application key ID |
 | `B2_APP_KEY` | For export | Application key |
@@ -73,10 +73,10 @@ All runtime configuration comes from environment variables. `.env.example` is th
 | Variable | Description |
 | --- | --- |
 | `RESEND_API_KEY` | Resend API key for failure emails |
-| `ALERT_EMAIL_TO` | Recipient of backup/export failure alerts |
-| `ALERT_EMAIL_FROM` | Verified sender, defaults to Resend's onboarding address |
+| `ALERT_EMAIL_TO` | Recipient of backup and export failure alerts |
+| `ALERT_EMAIL_FROM` | Verified sender; defaults to the Resend onboarding address |
 
-If the Resend key or recipient is missing, alerts are skipped silently.
+If the Resend key or the recipient is missing, the API skips alerts without an error.
 
 ## Web (`apps/web`)
 
@@ -85,9 +85,10 @@ If the Resend key or recipient is missing, alerts are skipped silently.
 | `API_BASE_URL` | Yes | API origin used by the BFF proxy and server components |
 | `NEXT_PUBLIC_MANIFEST_URL` | Yes | Full URL of `public-media/public-projects.json` |
 | `REVALIDATE_SECRET` | Yes | Must match the API value |
+| `RP_ORIGIN` | Yes | Public origin used for sitemap and RSS links. Must match the API value. |
 | `NEXT_PUBLIC_*` | No | Only variables with this prefix are exposed to the browser |
 
-The web app talks to the API through `/api/proxy/*`, so the browser never needs `API_BASE_URL`. Keep the proxy same-origin; do not expose the API token to the client.
+The web app talks to the API through `/api/proxy/*`, so the browser never needs `API_BASE_URL`. Keep the proxy same-origin. Do not expose an API token to the client.
 
 ## Local development tips
 
@@ -98,10 +99,10 @@ The web app talks to the API through `/api/proxy/*`, so the browser never needs 
 
 ## Changing configuration safely
 
-1. Update the value in your hosting provider's environment.
-2. Redeploy or restart the API/web process.
-3. If you changed `SESSION_SECRET`, all sessions are invalidated.
-4. If you changed `REVALIDATE_SECRET`, update both apps together.
-5. If you changed storage credentials, re-run a manual sync and a media upload to confirm.
+1. Update the value in the hosting provider environment.
+2. Redeploy or restart the API and web processes.
+3. If you change `SESSION_SECRET`, all sessions are invalidated.
+4. If you change `REVALIDATE_SECRET`, update both apps together.
+5. If you change storage credentials, run a manual sync and a media upload to confirm.
 
 See [Key rotation](../operations/key-rotation.md) for procedures that require coordination.

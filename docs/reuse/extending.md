@@ -1,6 +1,6 @@
 # Extending
 
-The code is intentionally small and layered. This page maps the extension points so you can add a feature without fighting the architecture.
+The code has a small set of layers. This page lists the extension points for new features.
 
 ## Where to put code
 
@@ -19,25 +19,25 @@ The code is intentionally small and layered. This page maps the extension points
 
 Example: a `demoUrl`.
 
-1. **Migration** — add a nullable column with a default:
+1. Migration: add a column with a default:
 
    ```sql
    ALTER TABLE projects ADD COLUMN IF NOT EXISTS demo_url text NOT NULL DEFAULT '';
    ```
 
-2. **Schema** — add it to `projects` in `apps/api/src/db/schema.ts`.
-3. **Shared input** — add it to `projectInputSchema` / `updateProjectSchema` in `packages/shared/src/schemas.ts`.
-4. **API** — include it in create/update selects and in the snapshot builder (`apps/api/src/lib/manifest.ts`).
-5. **Manifest type** — add it to `PublicProjectDTO` in `packages/shared/src/types.ts`.
-6. **Admin UI** — add an input and include it in the save payload.
-7. **Public UI** — render it on the project page.
-8. **Docs and tests** — update this page and add a test if the logic is nontrivial.
+2. Schema: add it to `projects` in `apps/api/src/db/schema.ts`.
+3. Shared input: add it to `createProjectSchema` and `updateProjectSchema` in `packages/shared/src/schemas.ts`.
+4. API: include it in create and update selects and in the snapshot builder (`apps/api/src/lib/manifest.ts`).
+5. Manifest type: add it to `PublicProjectDTO` in `packages/shared/src/types.ts`.
+6. Admin UI: add an input and include it in the save payload.
+7. Public UI: render it on the project page.
+8. Docs and tests: update this page and add a test if the logic is nontrivial.
 
-Because published projects store a JSON snapshot, changing the manifest shape requires republishing each project (or a small backfill).
+Published projects store a JSON snapshot. If you change the manifest shape, republish each project or run a small backfill.
 
 ## Adding an API route
 
-Routes are registered in `apps/api/src/routes/admin.ts` (or a new file registered from `server.ts`).
+Routes are registered in `apps/api/src/routes/admin.ts`, or in a new file that `server.ts` registers.
 
 ```ts
 app.get('/api/admin/example', async () => {
@@ -60,21 +60,21 @@ Workers live in `apps/api/src/worker/`.
 - Use `node-cron` for schedules.
 - Guard with `DISABLE_BACKGROUND_JOBS` so local read-only runs stay quiet.
 - Log with a stable prefix (`[myjob]`) so operators can filter.
-- Make jobs idempotent; the process can restart at any time.
-- Keep the sync queue sequential unless you have a strong reason not to.
+- Make jobs idempotent. The process can restart at any time.
+- Keep the sync queue sequential. Add concurrency only when you need it.
 
 ## Adding a shared helper
 
 `packages/shared` must stay framework-free.
 
-- Pure functions only.
+- Use pure functions only.
 - Export through `packages/shared/src/index.ts`.
 - Add a Vitest test in `packages/shared/tests/`.
-- Remember both apps consume the built `dist`, so run the shared build during typecheck (the root `pretypecheck` script does this).
+- Both apps consume the built `dist`. Run the shared build during typecheck. The root `pretypecheck` script does this.
 
 ## Adding a page
 
-Public pages live under `apps/web/src/app/`. They are server components by default and should read from the manifest, not the database.
+Public pages live under `apps/web/src/app/`. They are server components by default. They read from the manifest, not the database.
 
 ```tsx
 import { fetchPublicManifest } from '@/lib/api';
@@ -89,9 +89,9 @@ If the page depends on a new manifest field, add it to the shared type and the b
 
 ## Adding a notice type
 
-Site notices are posts with `kind = 'notice'` and `noticeEnabled = true`. The popup is rendered from the root layout and suppressed on `/admin` and the notice's own page. Dismissal is stored per notice version (`id` + `updatedAt`).
+Site notices are posts with `kind = 'notice'` and `noticeEnabled = true`. The popup renders from the root layout and is suppressed on `/admin` and the notice's own page. Dismissal is stored per notice version (`id` and `updatedAt`).
 
-To add a new announcement style:
+To add a notice style:
 
 1. Extend the post schema.
 2. Include the field in the manifest post DTO.
@@ -102,7 +102,7 @@ To add a new announcement style:
 
 - Public tokens: `apps/web/src/app/globals.css` `:root`.
 - Admin tokens: the `[data-admin-theme]` blocks in the same file.
-- Tailwind v4 is configured through `@theme` / CSS variables; there is no `tailwind.config`.
+- Tailwind v4 uses `@theme` and CSS variables. There is no `tailwind.config` file.
 - Keep contrast accessible in both themes.
 
 ## Testing

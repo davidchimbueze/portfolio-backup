@@ -55,10 +55,10 @@ flowchart TB
 
 ## `apps/web`
 
-- Next.js App Router, server components by default.
+- Next.js App Router. Server components are the default.
 - Public pages read the manifest from `NEXT_PUBLIC_MANIFEST_URL` and cache it under a tag.
-- The admin console is client-side and talks to the API through same-origin `/api/proxy/*` routes. This keeps cookies first-party and avoids CORS.
-- `/api/revalidate` accepts a signed payload from the API and invalidates the manifest tag and affected paths.
+- The admin console is client-side. It calls the API through same-origin `/api/proxy/*` routes. This keeps cookies first-party and avoids CORS.
+- `/api/revalidate` accepts a request with a shared secret. It invalidates the manifest tag and the affected paths.
 
 Key routes:
 
@@ -76,10 +76,10 @@ Key routes:
 ## `apps/api`
 
 - Fastify HTTP server and a long-running worker in the same process.
-- WebAuthn passkey registration and login, signed session cookie.
+- WebAuthn passkey registration and login. The session cookie is HMAC-signed.
 - Project, post, media, snapshot, and settings CRUD.
-- Sequential sync queue: one repository bundle at a time, so memory and disk use stay bounded.
-- Poller every six hours, plus a startup pass to catch missed work.
+- Sequential sync queue. The worker processes one repository bundle at a time. Memory and disk use stay bounded.
+- Poller every six hours. A startup pass catches missed work.
 - Monthly offsite export scheduler.
 
 The API is the only component that holds storage credentials and the GitHub App private key.
@@ -98,20 +98,20 @@ It has no runtime dependency on Next.js, Fastify, or the database.
 
 ## Data flow: publishing
 
-1. Owner saves a project in the console.
-2. API validates with a shared Zod schema and writes PostgreSQL.
-3. On publish, the API builds the project snapshot and rewrites `public-media/public-projects.json` in the public bucket.
-4. The API calls the web app's `/api/revalidate` with `REVALIDATE_SECRET`.
+1. The owner saves a project in the admin console.
+2. The API validates the input with a shared Zod schema. It writes the row to PostgreSQL.
+3. On publish, the API builds the project snapshot. It rewrites `public-media/public-projects.json` in the public bucket.
+4. The API calls the web app route `/api/revalidate` with `REVALIDATE_SECRET`.
 5. Next.js invalidates the manifest tag and the project path.
-6. The next visitor request fetches the fresh manifest.
+6. The next visitor request fetches the new manifest.
 
 ## Data flow: backup
 
-1. GitHub sends a push webhook, or the poller detects a changed branch head.
-2. The worker clones the tracked branches with a short-lived installation token.
+1. GitHub sends a push webhook. The poller also detects a changed branch head.
+2. The worker fetches the tracked branches with a short-lived installation token.
 3. `git bundle` captures the branches and tags.
-4. The bundle is verified and hashed.
-5. The bundle is uploaded to `private-backups/<projectId>/<snapshotId>/...`.
+4. The worker verifies the bundle and records its size.
+5. The worker uploads the bundle to `private-backups/<projectId>/<snapshotId>/<bundle-name>`.
 6. A `backup_snapshots` row records refs, hash, size, trigger, and status.
 7. Retention keeps the newest five completed snapshots per project.
 
@@ -119,19 +119,19 @@ It has no runtime dependency on Next.js, Fastify, or the database.
 
 | Boundary | Control |
 | --- | --- |
-| Browser → web | First-party cookies, HttpOnly session |
-| Web → API | Server-side proxy; no API token in the browser |
-| API → database | Private network / TLS connection string |
-| API → GitHub | GitHub App installation token, read-only contents |
-| API → storage | Scoped access keys, separate public/private buckets |
-| API → B2 | Application key limited to one private bucket |
-| Public → manifest | Public bucket only; no private data in the manifest |
+| Browser to web | First-party cookies, HttpOnly session |
+| Web to API | Server-side proxy; no API token in the browser |
+| API to database | Private network or TLS connection string |
+| API to GitHub | GitHub App installation token, read-only contents |
+| API to storage | Scoped access keys, separate public and private buckets |
+| API to B2 | Application key limited to one private bucket |
+| Public to manifest | Public bucket only; no private data in the manifest |
 
 ## Failure behaviour
 
-- A failed sync records a `failed` snapshot with an error message and sends an alert if Resend is configured.
-- The queue is in memory; a restart re-checks branch heads and enqueues only what changed.
-- If the API is asleep (free hosting tier), webhooks may be missed. The startup pass and six-hour poll recover them.
-- If revalidation fails, the manifest is still updated; pages refresh on the next cache window.
+- A failed sync records a `failed` snapshot with an error message. It sends an alert when Resend is configured.
+- The queue is in memory. After a restart, the poller checks branch heads and enqueues only changed projects.
+- If the API is asleep on a free hosting tier, webhooks may be missed. The startup pass, the hourly replay, and the six-hour poll recover them.
+- If revalidation fails, the manifest is still updated. Pages refresh on the next cache window.
 
-Next: [Data model](data-model.md) · [Backup lifecycle](backup-lifecycle.md) · [Media and manifest](media-and-manifest.md).
+Next: [Data model](data-model.md), [Backup lifecycle](backup-lifecycle.md), and [Media and manifest](media-and-manifest.md).

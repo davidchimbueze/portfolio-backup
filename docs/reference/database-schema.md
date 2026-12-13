@@ -1,6 +1,6 @@
 # Database schema
 
-Compact reference for PostgreSQL. The source of truth is `apps/api/src/db/schema.ts`; migrations are in `apps/api/src/db/migrations/`.
+Compact reference for PostgreSQL. The source of truth is `apps/api/src/db/schema.ts`. Migrations are in `apps/api/src/db/migrations/`.
 
 Enums:
 
@@ -29,8 +29,10 @@ Constraint: `owner_auth_single_row` checks `id = 1`.
 | `id` | integer | `1` |
 | `owner_name` | text | `'Portfolio Owner'` |
 | `headline` | text | `'Software Engineer'` |
+| `hero_title` | text | `'Intelligence, built for the real world.'` |
 | `tagline` | text | `''` |
 | `bio_md` | text | `''` |
+| `show_bio` | boolean | `true` |
 | `location` | text | `''` |
 | `timezone` | text | `''` |
 | `availability_status` | text | `'open'` |
@@ -66,13 +68,13 @@ Constraint: `site_settings_single_row` checks `id = 1`.
 | `live_url`, `demo_video_url`, `docs_url` | text | |
 | `show_repo_link` | boolean | |
 | `seo_title`, `seo_description` | text | |
-| `publish_state` | text | `draft` / `published` |
+| `publish_state` | text | `draft` or `published` |
 | `published_snapshot` | jsonb | `PublicProjectDTO` |
 | `locked_fields` | text[] | Fields preserved on re-import |
-| `visibility` | enum | `private` / `public` |
+| `visibility` | enum | `private` or `public` |
 | `github_repo_id` | bigint | Unique, nullable for manual |
 | `github_full_name` | text | |
-| `source` | text | `github` / `manual` |
+| `source` | text | `github` or `manual` |
 | `tracked_branches` | text[] | |
 | `retention_limit` | integer | Default `5` |
 | `created_at`, `updated_at` | timestamptz | |
@@ -84,7 +86,7 @@ Index: `projects_visibility_idx`.
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | PK |
-| `project_id` | uuid | FK → projects, cascade |
+| `project_id` | uuid | FK to projects, cascade |
 | `kind` | text | `problem`, `approach`, `architecture`, `outcome`, `custom` |
 | `title` | text | |
 | `body_md` | text | |
@@ -143,18 +145,18 @@ Index: `posts_published_idx (published, published_at)`.
 | `id` | uuid | PK |
 | `project_id` | uuid | FK, cascade |
 | `content_hash` | text | SHA-256 of sorted branch refs |
-| `branch_refs` | jsonb | branch → SHA |
+| `branch_refs` | jsonb | Branch to SHA |
 | `bundle_object_key` | text | Private key |
 | `size_bytes` | bigint | |
-| `trigger_source` | enum | `webhook` / `poll` / `manual` |
-| `status` | enum | `pending` / `completed` / `failed` |
+| `trigger_source` | enum | `webhook`, `poll`, or `manual` |
+| `status` | enum | `pending`, `completed`, or `failed` |
 | `error_message` | text | |
 | `created_at` | timestamptz | |
 
 Indexes:
 
 - `backup_snapshots_project_created_idx (project_id, created_at)`
-- unique `backup_snapshots_project_content_hash_idx (project_id, content_hash)` where `status = 'completed'` and hash is not null
+- unique `backup_snapshots_project_content_hash_idx (project_id, content_hash)` where `status = 'completed'` and the hash is not null
 
 ## `snapshot_refs`
 
@@ -184,8 +186,8 @@ Index: `snapshot_refs_snapshot_idx`.
 | `public_object_key` | text | Published copy |
 | `is_public_cover` | boolean | |
 | `width`, `height` | integer | Intrinsic pixel dimensions (nullable) |
-| `fit_mode` | text | `auto` / `cover` / `contain` / `natural` (default `auto`) |
-| `frame_bg` | text | `auto` / `surface` / `white` / `dark` / `#hex` (default `auto`) |
+| `fit_mode` | text | `auto`, `cover`, `contain`, or `natural` (default `auto`) |
+| `frame_bg` | text | `auto`, `surface`, `white`, `dark`, or `#hex` (default `auto`) |
 | `created_at` | timestamptz | |
 
 Index: `media_assets_project_idx`.
@@ -202,9 +204,11 @@ Index: `media_assets_project_idx`.
 | `0006_manual_projects.sql` | Manual projects |
 | `0007_retention_default_5.sql` | Retention default |
 | `0008_project_categories.sql` | Category field |
-| `0009_normalize_experiment_category.sql` | Category normalization |
+| `0009_normalize_experiment_category.sql` | Category normalisation |
 | `0010_post_notices.sql` | `kind` and `notice_enabled` |
 | `0011_media_display_metadata.sql` | `width`, `height`, `fit_mode`, and `frame_bg` on `media_assets` |
+| `0012_site_hero_title.sql` | `hero_title` on `site_settings` |
+| `0013_site_show_bio.sql` | `show_bio` on `site_settings` |
 
 Run with:
 

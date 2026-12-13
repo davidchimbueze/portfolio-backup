@@ -8,7 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Documentation set: product tour, architecture, deployment, operations, reuse, and reference.
 - Apache-2.0 license, NOTICE, contribution guide, security policy, and code of conduct.
-- Generic demo seed (`seed:demo`) that only touches public projects.
+- Generic demo seed (`seed:demo`) for site settings, public projects, and posts.
+- Media display controls: fit mode, frame background, and intrinsic dimensions. Home page covers keep their natural proportions.
+- Editable hero title and an optional public bio on the About section.
+- Repository media picker and a paginated repository list in the admin console.
 
 ### Changed
 
@@ -20,9 +23,9 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Removed
 
 - Dead components, unused helpers, duplicate favicon assets, and unused dependencies.
-- Generated test/coverage artifacts from the working tree.
+- Generated test and coverage artifacts from the working tree.
 
-## [1.0.0] — 2026-06-01
+## [1.0.0] - 2026-06-01
 
 ### Added
 
@@ -32,4 +35,4 @@ All notable changes to this project are documented here. The format follows [Kee
 - Verified `git bundle` snapshots with deduplication and retention.
 - Restore CLI, restore drill, and encrypted monthly Backblaze B2 export.
 - Site notices with per-version dismissal.
-- Admin Light / Dark / System themes and a collapsible sidebar.
+- Admin Light, Dark, and System themes and a collapsible sidebar.

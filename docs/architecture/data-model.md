@@ -1,14 +1,14 @@
 # Data model
 
-PostgreSQL is the source of truth for identity, content, and backup metadata. Object storage holds files; the database holds references and descriptions.
+PostgreSQL is the source of truth for identity, content, and backup metadata. Object storage holds files. The database holds references and descriptions.
 
-Migrations live in `apps/api/src/db/migrations/` and are applied in filename order by `npm run db:migrate --workspace=apps/api`.
+Migrations live in `apps/api/src/db/migrations/`. Apply them in filename order with `npm run db:migrate --workspace=apps/api`.
 
 ## Tables
 
 ### `owner_auth`
 
-Single-row table for the owner's passkey and GitHub installation.
+Single-row table for the owner passkey and GitHub installation.
 
 | Column | Purpose |
 | --- | --- |
@@ -16,6 +16,7 @@ Single-row table for the owner's passkey and GitHub installation.
 | `passkey_credential_id` | WebAuthn credential ID |
 | `passkey_public_key` | COSE public key |
 | `passkey_counter` | Signature counter |
+| `transports` | WebAuthn transports |
 | `github_installation_id` | Installed GitHub App installation |
 
 No email, password, or username is stored.
@@ -26,7 +27,7 @@ Single row of public identity.
 
 | Group | Columns |
 | --- | --- |
-| Identity | `owner_name`, `headline`, `tagline`, `bio_md`, `location`, `timezone` |
+| Identity | `owner_name`, `headline`, `hero_title`, `tagline`, `bio_md`, `show_bio`, `location`, `timezone` |
 | Availability | `availability_status`, `availability_note` |
 | Contact | `email_public`, `booking_url`, `skills`, `contact_links` (JSONB) |
 | SEO | `seo_title`, `seo_description`, `og_image_object_key` |
@@ -44,11 +45,14 @@ One row per repository or manual project.
 | Identity | `id`, `slug` (unique), `title`, `tagline`, `summary`, `content_md` |
 | Classification | `category`, `status`, `featured`, `sort_order` |
 | Case study | `role`, `team_size`, `started_on`, `ended_on`, `tech_stack` |
-| GitHub | `github_repo_id`, `github_full_name`, `tracked_branches`, `visibility` |
+| Links | `live_url`, `demo_video_url`, `docs_url` |
+| SEO | `seo_title`, `seo_description` |
+| GitHub | `github_repo_id`, `github_full_name`, `tracked_branches`, `visibility`, `source` |
+| Import | `locked_fields`, `retention_limit` |
 | Publishing | `publish_state`, `published_snapshot` (JSONB), `show_repo_link` |
 | Timestamps | `created_at`, `updated_at` |
 
-`published_snapshot` is the exact JSON placed in the manifest, so the public site does not depend on live joins.
+`published_snapshot` is the exact JSON placed in the manifest. The public site does not depend on live joins.
 
 ### `project_sections`
 
@@ -63,19 +67,19 @@ Ordered Markdown blocks for a project.
 
 ### `project_metrics`
 
-Short KPI pairs shown as cards.
+Short metric pairs shown as cards.
 
 | Column | Purpose |
 | --- | --- |
 | `project_id` | FK, cascade delete |
-| `label`, `value` | e.g. "Latency", "180 ms" |
+| `label`, `value` | For example, "Latency" and "180 ms" |
 | `sort_order` | Display order |
 
 ### `repo_metadata`
 
-Cached GitHub facts for a project: description, stars, forks, language mix, topics, license, default branch, last push.
+Cached GitHub facts for a project: description, homepage, stars, forks, language mix, topics, license, private flag, creation date, last push, README, and detected stack.
 
-Caching avoids GitHub API calls on every public page render and keeps the case study readable if GitHub is unavailable.
+Caching avoids GitHub API calls on every public page render. It also keeps the case study readable if GitHub is unavailable.
 
 ### `posts`
 
@@ -98,7 +102,7 @@ One row per sync attempt that produced or attempted a bundle.
 | --- | --- |
 | `project_id` | FK, cascade delete |
 | `content_hash` | SHA-256 of sorted tracked `branch:sha` pairs |
-| `branch_refs` | JSONB map of branch → commit |
+| `branch_refs` | JSONB map of branch to commit |
 | `bundle_object_key` | Private object key |
 | `size_bytes` | Bundle size |
 | `trigger_source` | `webhook`, `poll`, or `manual` |
@@ -106,15 +110,15 @@ One row per sync attempt that produced or attempted a bundle.
 | `error_message` | Failure detail |
 | `created_at` | Snapshot time |
 
-A unique index on `(project_id, content_hash)` prevents duplicate completed snapshots.
+A partial unique index on `(project_id, content_hash)` prevents duplicate completed snapshots.
 
 ### `snapshot_refs`
 
-Individual refs captured by a snapshot (branches and tags), used for verification and restore output.
+Individual branch refs captured by a snapshot. Each row records a commit SHA and a status such as `ok` or `missing`.
 
 ### `media_assets`
 
-Uploaded images.
+Uploaded media.
 
 | Column | Purpose |
 | --- | --- |
@@ -124,6 +128,9 @@ Uploaded images.
 | `private_object_key` | Original upload |
 | `public_object_key` | Published copy (nullable) |
 | `is_public_cover` | Cover flag |
+| `width`, `height` | Intrinsic pixel dimensions (nullable) |
+| `fit_mode` | `auto`, `cover`, `contain`, or `natural` |
+| `frame_bg` | `auto`, `surface`, `white`, `dark`, or `#hex` |
 
 ## Relationships
 
@@ -142,17 +149,17 @@ erDiagram
 
 ## Conventions
 
-- IDs are UUIDv4 except `owner_auth.id` and `site_settings.id`, which are fixed at `1`.
+- IDs are UUIDv4, except `owner_auth.id` and `site_settings.id`, which are fixed at `1`.
 - Timestamps are `timestamptz`.
-- JSONB is used where the shape is presentation data (`contact_links`, `branch_refs`, `published_snapshot`).
-- Deletes cascade from `projects` to sections, metrics, media, and snapshots.
-- Public reads never query these tables directly; they read the generated manifest.
+- JSONB is used where the shape is presentation data (`contact_links`, `languages`, `branch_refs`, `published_snapshot`).
+- Deletes cascade from `projects` to sections, metrics, media, metadata, and snapshots.
+- Public reads never query these tables directly. They read the generated manifest.
 
 ## Migration policy
 
-- Add a new numbered SQL file; never edit an applied migration.
+- Add a new numbered SQL file. Never edit an applied migration.
 - Make migrations idempotent where practical (`IF NOT EXISTS`, guarded `DO` blocks).
-- Run migrations before deploying code that expects new columns.
+- Run migrations before you deploy code that expects new columns.
 - Back up the database before destructive changes.
 
 See [Database schema reference](../reference/database-schema.md) for a compact column list.

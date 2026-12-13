@@ -1,22 +1,22 @@
 # Documentation
 
-This is the documentation index for the Portfolio & Project Backup system. The project has one owner per deployment, but the codebase is designed to be reused by anyone.
+This is the documentation index for the Portfolio & Project Backup system. Each deployment has one owner. Other people can reuse the codebase.
 
 ## Reading paths
 
-### "I want to understand what this is"
+### Understand the product
 
 1. [What it does](non-technical/what-it-does.md)
 2. [Privacy and data](non-technical/privacy-and-data.md)
 3. [Glossary](reference/glossary.md)
 
-### "I want to run it on my machine"
+### Run it locally
 
 1. [Quickstart](getting-started/quickstart.md)
 2. [Configuration](getting-started/configuration.md)
 3. [Your first project](getting-started/your-first-project.md)
 
-### "I want to deploy it"
+### Deploy it
 
 1. [Deployment overview](deployment/overview.md)
 2. [GitHub App](deployment/github-app.md)
@@ -24,7 +24,7 @@ This is the documentation index for the Portfolio & Project Backup system. The p
 4. [API host](deployment/api-host.md)
 5. [Web on Vercel](deployment/web-on-vercel.md)
 
-### "I run this in production"
+### Operate a live site
 
 1. [Runbook](operations/runbook.md)
 2. [Restore drill](operations/runbook.md#restore-drill)
@@ -32,10 +32,10 @@ This is the documentation index for the Portfolio & Project Backup system. The p
 4. [Key rotation](operations/key-rotation.md)
 5. [Backblaze B2 setup](backblaze-b2-setup.md)
 
-### "I want to reuse or extend it"
+### Reuse or extend it
 
 1. [Make it yours](reuse/make-it-yours.md)
-2. [Extracting the GitHub Backup System](reuse/extract-backup-system.md)
+2. [Extract the GitHub backup system](reuse/extract-backup-system.md)
 3. [Extending](reuse/extending.md)
 4. [API reference](reference/api.md)
 5. [CLI reference](reference/cli.md)
@@ -44,12 +44,12 @@ This is the documentation index for the Portfolio & Project Backup system. The p
 
 | Folder | Audience | Contents |
 | --- | --- | --- |
-| `non-technical/` | Anyone | Product tour, data ownership, FAQ-style explanations |
+| `non-technical/` | Anyone | Product tour and data ownership |
 | `getting-started/` | New self-hosters | Local setup, environment, first project |
-| `architecture/` | Engineers | System design, data model, backup lifecycle |
+| `architecture/` | Engineers | System design, data model, backup lifecycle, and media manifest |
 | `deployment/` | Operators | Host-by-host deployment guides |
 | `operations/` | Operators | Runbook, recovery, rotation |
-| `reuse/` | Builders | Rebranding, extension points, contribution |
+| `reuse/` | Builders | Reuse, extraction, and extension points |
 | `reference/` | Everyone | API, CLI, environment, schema, glossary |
 
 ## Conventions
@@ -59,15 +59,6 @@ This is the documentation index for the Portfolio & Project Backup system. The p
 - All diagrams use [Mermaid](https://mermaid.js.org/) and render directly on GitHub.
 - Environment variables are documented once in [configuration](getting-started/configuration.md) and referenced elsewhere.
 
-## Documentation status
+## Missing content
 
-| Area | Status |
-| --- | --- |
-| Product and data model | Complete |
-| Local setup and configuration | Complete |
-| Deployment guides | Complete, provider-agnostic |
-| Backup and restore operations | Complete |
-| API, CLI and schema reference | Complete for the current code |
-| Screenshots and demo video | Planned |
-
-If you find a gap, open an issue or a pull request. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+Some screenshots and a demo video are still missing. If you find a gap, open an issue or a pull request. See [CONTRIBUTING.md](../CONTRIBUTING.md).

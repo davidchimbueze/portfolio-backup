@@ -17,14 +17,15 @@ The image installs `git`, builds `packages/shared` and `apps/api`, and starts `n
 
 ```http
 GET /health
-→ { "ok": true }
 ```
 
-Use this for the platform health check. Do not use `/api/...` routes; they may require auth.
+The response is `{ "ok": true }`.
+
+Use this path for the platform health check. Do not use `/api/...` routes. They may require authentication.
 
 ## Render
 
-1. **New → Web Service → Build and deploy from a Git repository.**
+1. Open **New > Web Service > Build and deploy from a Git repository**.
 2. Language: **Docker**.
 3. Dockerfile path: `apps/api/Dockerfile`.
 4. Docker build context: repository root (`.`).
@@ -34,8 +35,8 @@ Use this for the platform health check. Do not use `/api/...` routes; they may r
 
 Notes:
 
-- The free tier sleeps after inactivity. Webhooks may be missed while asleep; the startup pass and six-hour poller recover state.
-- Keep **one instance**. Multiple replicas duplicate the in-memory queue and export scheduler.
+- The free tier sleeps after inactivity. Webhooks may be missed while the instance sleeps. The startup pass and the six-hour poller recover state.
+- Keep **one instance**. Multiple replicas duplicate the in-memory queue and the export scheduler.
 - Set `WEB_BASE_URL` to the public web origin so revalidation works.
 
 ## Fly.io
@@ -69,9 +70,9 @@ fly secrets set DATABASE_URL=... SESSION_SECRET=... # etc.
 fly deploy
 ```
 
-Do not scale beyond one machine. Use a volume only if you want local export copies; the app does not require persistent disk.
+Do not scale beyond one machine. Use a volume only if you want local export copies. The app does not require persistent disk.
 
-## Koyeb / Railway
+## Koyeb and Railway
 
 - Create a Docker service from the repository.
 - Dockerfile: `apps/api/Dockerfile`.
@@ -102,7 +103,7 @@ api.example.com {
 }
 ```
 
-Then set `RP_ORIGIN` to the **web** origin (not the API origin) and `RP_ID` to the web hostname.
+Then set `RP_ORIGIN` to the **web** origin and `RP_ID` to the web hostname.
 
 ## Environment checklist
 
@@ -123,31 +124,31 @@ Then set `RP_ORIGIN` to the **web** origin (not the API origin) and `RP_ID` to t
 2. Deploy the API.
 3. Verify `/health`.
 4. Deploy the web app.
-5. Open the console and complete the setup.
+5. Open the admin console and complete setup.
 
-Migrations can also be run in the container:
+Migrations can also run in the container:
 
 ```bash
 docker run --rm --env-file .env portfolio-api \
   node --experimental-strip-types apps/api/src/cli/apply-migrations.ts
 ```
 
-If that is awkward, run `npm run db:migrate --workspace=apps/api` locally with the production `DATABASE_URL`.
+If that is difficult, run `npm run db:migrate --workspace=apps/api` locally with the production `DATABASE_URL`.
 
 ## Operations
 
-- Logs: platform log stream. Look for `[poller]`, `[sync]`, `[export]` prefixes.
+- Logs: platform log stream. Look for the `[poller]`, `[sync]`, and `[export]` prefixes.
 - Restart: safe. The queue is rebuilt by comparing branch heads.
-- Memory: one sync at a time keeps usage bounded. Very large repositories may need a larger instance.
-- Disk: temporary bundle space is needed during sync. The container needs at least a few hundred MB free.
-- Timeouts: long clones can exceed platform request timeouts, but sync runs in the background, not in the HTTP request.
+- Memory: one sync at a time keeps usage bounded. Unusually large repositories may need a larger instance.
+- Disk: sync needs temporary bundle space. Keep at least a few hundred MB free.
+- Timeouts: long clones can exceed platform request timeouts. Sync runs in the background, not in the HTTP request.
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
-| Container exits immediately | `DATABASE_URL` missing or database unreachable |
-| 502 from the web app | `API_BASE_URL` points at the wrong host or the API is down |
-| WebAuthn fails in production | `RP_ID` / `RP_ORIGIN` mismatch, or the site is not HTTPS |
-| Sync fails on `git` | Git missing in the image (use the provided Dockerfile) |
-| Exports never run | `EXPORT_ENABLED=true`, `AGE_RECIPIENT`, and all five `B2_*` variables |
+| Container exits immediately | `DATABASE_URL` is missing or the database is unreachable |
+| 502 from the web app | `API_BASE_URL` points at the wrong host, or the API is down |
+| WebAuthn fails in production | `RP_ID` and `RP_ORIGIN` mismatch, or the site is not HTTPS |
+| Sync fails on `git` | Git is missing in the image. Use the provided Dockerfile. |
+| Exports never run | Set `EXPORT_ENABLED=true`, `AGE_RECIPIENT`, and all five `B2_*` variables |

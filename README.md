@@ -1,22 +1,22 @@
 # Portfolio & Project Backup
 
-A single-owner portfolio website paired with an automated GitHub backup system. Publish case studies, notes, and project media from one admin console — and keep a restorable copy of every repository you care about.
+A single-owner portfolio website with an automated GitHub backup system. Publish case studies, notes, and project media from one admin console. Keep a restorable copy of each repository you track.
 
-Built to be **self-hosted, reused, and extended**. Your identity and content live in the database, secrets live in the environment, and the application code stays generic.
+The application is self-hosted and can be reused or extended. Your identity, projects, and posts live in the database. Media lives in object storage. Secrets live in the environment. The application code stays generic.
 
-[Apache-2.0](LICENSE) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Apache-2.0](LICENSE), [Documentation](docs/README.md), [Contributing](CONTRIBUTING.md), and [Security](SECURITY.md)
 
 ![Portfolio home page with demo content](docs/assets/home.png)
 
-> Demo data from `seed:demo`. Replace the persona, portrait, and projects in the admin console.
+> Demo data from `seed:demo`. Replace the profile, portrait, and projects in the admin console.
 
 ## What it does
 
-- **Public portfolio** — home page, project case studies, writing/notes index, RSS, sitemap, and a contact overlay, all rendered from a CDN-cached JSON manifest.
-- **Admin console** — passkey login, project import from GitHub, rich case-study editor, media library, snapshot history, and site settings.
-- **GitHub backup engine** — tracks selected repositories and branches, creates deduplicated `git bundle` snapshots, verifies them, and stores them in private object storage.
-- **Disaster recovery** — restore a snapshot directly, run a restore drill, or open an encrypted monthly offsite export from Backblaze B2.
-- **Optional site notices** — publish a dismissible announcement popup from the Writing screen.
+- Public portfolio: a home page, project case studies, a writing index, RSS, a sitemap, and a contact overlay. The public pages render from a JSON manifest that a CDN can cache.
+- Admin console: passkey login, project import from GitHub, a case-study editor, a media library, snapshot history, and site settings.
+- GitHub backup engine: tracks selected repositories and branches. It creates deduplicated `git bundle` snapshots, verifies them, and stores them in private object storage.
+- Disaster recovery: restore a snapshot directly, run a restore drill, or open the encrypted monthly export from Backblaze B2.
+- Site notices: publish a dismissible notice from the Writing screen.
 
 ## Architecture
 
@@ -27,13 +27,13 @@ flowchart LR
     Admin[Admin console]
   end
 
-  subgraph Web["apps/web · Next.js"]
+  subgraph Web["apps/web, Next.js"]
     RSC[Server components]
     Proxy["/api/proxy/* BFF"]
     Rev["/api/revalidate"]
   end
 
-  subgraph API["apps/api · Fastify + worker"]
+  subgraph API["apps/api, Fastify and worker"]
     Routes[HTTP API]
     Sync[git sync worker]
     Poller[repo poller]
@@ -60,12 +60,12 @@ flowchart LR
 
 | Layer | Responsibility |
 | --- | --- |
-| `apps/web` | Next.js App Router public site + admin UI, same-origin BFF proxy, cache revalidation |
-| `apps/api` | Fastify API, WebAuthn auth, sync worker, scheduler, restore and export CLIs |
-| `packages/shared` | Zod schemas, DTOs, manifest types, pure helpers used by both apps |
-| PostgreSQL | Owner credential, site settings, projects, posts, media metadata, snapshots |
-| Object storage | Public media + manifest, private media, and private repository bundles |
-| Backblaze B2 | Encrypted monthly offsite export (optional but recommended) |
+| `apps/web` | Next.js App Router public site and admin console, same-origin BFF proxy, and cache revalidation |
+| `apps/api` | Fastify API, WebAuthn authentication, sync worker, scheduler, and restore and export CLIs |
+| `packages/shared` | Zod schemas, DTOs, manifest types, and pure helpers used by both apps |
+| PostgreSQL | Owner credential, site settings, projects, posts, media metadata, and snapshots |
+| Object storage | Public media and manifest, private media, and private repository bundles |
+| Backblaze B2 | Encrypted monthly offsite export (optional, recommended) |
 
 ## Repository layout
 
@@ -81,7 +81,7 @@ spec/         TLA+ models and the model-checking runner
 
 ## Quickstart
 
-Requirements: Node.js 20+, npm 10+, PostgreSQL 15+, and an S3-compatible bucket. Git is required by the API container for snapshots.
+Requirements: Node.js 20 or later, npm 10 or later, PostgreSQL 15 or later, and an S3-compatible bucket. The API container needs Git to create snapshots.
 
 ```bash
 # 1. Install
@@ -101,46 +101,46 @@ npm run dev --workspace=apps/web       # http://localhost:3000
 #    Open http://localhost:3000/admin/login and use BOOTSTRAP_SETUP_TOKEN
 ```
 
-Want demo content? Import one of your public repositories in the console, then run:
+To load demo content, import one of your public repositories in the admin console. Then run:
 
 ```bash
 npm run seed:demo --workspace=apps/api
 ```
 
-The seed only touches projects that are already public and fills them with placeholder copy. It never makes a private repository public.
+The seed also writes demo site settings and posts. For projects, it changes only entries that are already public. It fills them with placeholder copy and never makes a private repository public.
 
 See [docs/getting-started/quickstart.md](docs/getting-started/quickstart.md) for the full walkthrough, including the GitHub App and object-storage setup.
 
-## Choose your path
+## Where to start
 
-| You want to… | Start here |
+| Goal | Start here |
 | --- | --- |
-| Understand the product in plain English | [What it does](docs/non-technical/what-it-does.md) |
+| Understand the product | [What it does](docs/non-technical/what-it-does.md) |
 | Run it locally | [Quickstart](docs/getting-started/quickstart.md) |
 | Deploy it | [Deployment overview](docs/deployment/overview.md) |
-| Operate and recover a live instance | [Runbook](docs/operations/runbook.md) · [Disaster recovery](docs/operations/disaster-recovery.md) |
-| Reuse it for your own portfolio | [Make it yours](docs/reuse/make-it-yours.md) |
-| Extend or contribute | [Extending](docs/reuse/extending.md) · [Contributing](CONTRIBUTING.md) |
-| Look up an endpoint, command or variable | [Reference](docs/reference/api.md) |
+| Operate and recover a live site | [Runbook](docs/operations/runbook.md) and [Disaster recovery](docs/operations/disaster-recovery.md) |
+| Reuse it for your portfolio | [Make it yours](docs/reuse/make-it-yours.md) |
+| Extend or contribute | [Extending](docs/reuse/extending.md) and [Contributing](CONTRIBUTING.md) |
+| Look up an endpoint, command, or variable | [Reference](docs/reference/api.md) |
 
-## Deploy in broad strokes
+## Deployment steps
 
-1. **Database** — create a managed PostgreSQL instance and run migrations.
-2. **Storage** — create one public bucket and one private bucket on an S3-compatible provider.
-3. **API** — build `apps/api/Dockerfile` and deploy it to Fly.io, Render, Koyeb, or a VPS.
-4. **Web** — deploy `apps/web` to Vercel or any Node host.
-5. **GitHub App** — install it with read-only `Contents` and `Metadata` permissions and point its webhook at the API.
-6. **Offsite export** — create an age key pair and a private B2 bucket, then enable the scheduler.
+1. **Database**: create a managed PostgreSQL instance and run migrations.
+2. **Storage**: create one public bucket and one private bucket on an S3-compatible provider.
+3. **API**: build `apps/api/Dockerfile` and deploy it to Fly.io, Render, Koyeb, or a VPS.
+4. **Web**: deploy `apps/web` to Vercel or any Node host.
+5. **GitHub App**: install it with read-only `Contents` and `Metadata` permissions. Point its webhook at the API.
+6. **Offsite export**: create an age key pair and a private B2 bucket. Then enable the scheduler.
 
 Details: [deployment/overview.md](docs/deployment/overview.md).
 
 ## Security model
 
-- Authentication is **passkey-only** (WebAuthn). There is no password and no owner email stored for login.
-- The owner API token is stored as a SHA-256 hash; the plaintext is shown once.
+- Authentication uses passkeys (WebAuthn) only. The system stores no password and no owner email for login.
+- The API stores the owner API token as a SHA-256 hash. The plaintext appears once.
 - Private media and repository bundles never enter the public bucket.
-- Monthly exports are encrypted with `age` before they leave the API container.
-- Backups are verified before upload and can be tested with a restore drill.
+- The API encrypts monthly exports with `age` before they leave the container.
+- The system verifies each backup before upload. You can test it with a restore drill.
 
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 

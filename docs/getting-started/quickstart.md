@@ -1,6 +1,6 @@
 # Quickstart
 
-This guide takes a clean machine to a running local instance. Budget about 30–45 minutes, most of it spent creating a GitHub App and object-storage buckets.
+This guide takes a clean machine to a running local instance. Allow 30 to 45 minutes. Most of the time goes to creating a GitHub App and the object-storage buckets.
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@ cd portfolio-backup
 npm install
 ```
 
-On Windows PowerShell, if `npm` is blocked by the execution policy, use `npm.cmd`.
+On Windows PowerShell, if the execution policy blocks `npm`, use `npm.cmd`.
 
 ## 2. Create the database
 
@@ -34,16 +34,16 @@ docker run --name portfolio-db -e POSTGRES_PASSWORD=postgres \
   -e POSTGRES_DB=portfolio_backup -p 5432:5432 -d postgres:16
 ```
 
-Or create a database on any managed PostgreSQL provider and copy its connection string.
+Or create a database on a managed PostgreSQL provider and copy its connection string.
 
 ## 3. Create the storage buckets
 
 Create two buckets:
 
-- `portfolio-public` — public reads. Holds the manifest, portraits, résumés, and media used by published projects.
-- `portfolio-private` — no public reads. Holds original uploads and repository bundles.
+- `portfolio-public`: public reads. Holds the manifest, portraits, résumés, and media used by published projects.
+- `portfolio-private`: no public reads. Holds original uploads and repository bundles.
 
-You need an endpoint, region, key ID, and secret. The exact steps depend on the provider; see [Object storage](../deployment/object-storage.md).
+You need an endpoint, region, key ID, and secret. The steps depend on the provider. See [Object storage](../deployment/object-storage.md).
 
 ## 4. Configure the environment
 
@@ -51,7 +51,7 @@ You need an endpoint, region, key ID, and secret. The exact steps depend on the 
 cp .env.example .env
 ```
 
-At minimum, fill in:
+At minimum, set these values:
 
 ```dotenv
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/portfolio_backup
@@ -90,30 +90,30 @@ Every variable is documented in [Configuration](configuration.md).
 npm run db:migrate --workspace=apps/api
 ```
 
-The runner applies SQL files in order and records them in `_schema_migrations`. It is safe to rerun.
+The runner applies SQL files in order and records them in `_schema_migrations`. You can run it more than once.
 
 ## 6. Start the apps
 
 Open two terminals:
 
 ```bash
-# Terminal 1 — API on :4000
+# Terminal 1: API on :4000
 npm run dev:env --workspace=apps/api
 
-# Terminal 2 — web on :3000
+# Terminal 2: web on :3000
 npm run dev --workspace=apps/web
 ```
 
-`dev:env` loads the repository-root `.env`. The plain `dev` script expects the variables to come from your shell.
+`dev:env` loads the `.env` file at the repository root. The web app loads the same file through `next.config.ts`.
 
 ## 7. Register the owner passkey
 
 1. Open <http://localhost:3000/admin/login>.
-2. Enter `BOOTSTRAP_SETUP_TOKEN` when asked.
+2. Enter `BOOTSTRAP_SETUP_TOKEN` when the page asks for it.
 3. Follow the browser prompt to create a passkey.
-4. You are redirected to the console.
+4. The browser redirects you to the admin console.
 
-The passkey is now the only way in. Keep a synced passkey provider (iCloud Keychain, Google Password Manager, 1Password, Windows Hello) or be prepared to use the reset CLI.
+The passkey is now the only way to log in to the admin console. Keep a synced passkey provider, for example iCloud Keychain, Google Password Manager, 1Password, or Windows Hello. If you lose the passkey, use the reset CLI.
 
 ## 8. Create a GitHub App
 
@@ -125,14 +125,16 @@ GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVA
 GITHUB_WEBHOOK_SECRET=...
 ```
 
-For local development the webhook cannot reach your machine unless you use a tunnel. You can rely on the six-hour poller or press **Sync** on a project instead.
+For local development, the webhook cannot reach your machine unless you use a tunnel. Rely on the six-hour poller or press **Sync** on a project instead.
 
 ## 9. Import a project
 
-1. Open **Admin → Overview**.
-2. Pick a repository from the list and import it.
-3. Choose visibility, tracked branches, and whether to import the README.
-4. Save. The project stays unpublished until you publish it.
+1. Open **Admin > Overview**.
+2. Find the repository in the import list.
+3. Choose **Showcase** or **Backup only**, then select **Import**.
+4. The project stays private and unpublished.
+
+A Showcase import reads the README, stack, languages, and images. A Backup only import records the repository and backs up the default branch. Set visibility and tracked branches in the project editor.
 
 Continue with [Your first project](your-first-project.md).
 
@@ -142,7 +144,7 @@ Continue with [Your first project](your-first-project.md).
 npm run seed:demo --workspace=apps/api
 ```
 
-This fills site settings, published projects, and writing with fictional placeholder content. It never changes a project's visibility.
+This command fills site settings, writing, and projects that are already public with fictional placeholder content. It does not change a project's visibility.
 
 ## Verify the setup
 
@@ -157,15 +159,15 @@ Then check:
 
 - <http://localhost:3000> renders the public site.
 - <http://localhost:3000/admin> loads after login.
-- <http://localhost:4000/api/health> responds (see the API routes for the exact health path).
-- A manual sync creates a snapshot in **Admin → Snapshots**.
+- <http://localhost:4000/health> responds with `{ "ok": true }`.
+- A manual sync creates a snapshot in **Admin > Snapshots**.
 
 ## Troubleshooting
 
 | Symptom | Likely cause |
 | --- | --- |
-| Passkey prompt fails | `RP_ID` / `RP_ORIGIN` do not match the URL you opened |
+| Passkey prompt fails | `RP_ID` and `RP_ORIGIN` do not match the URL you opened |
 | Manifest 404 | `NEXT_PUBLIC_MANIFEST_URL` is wrong, or nothing has been published yet |
 | Images 404 | `PUBLIC_MEDIA_BASE_URL` does not point at the public bucket |
-| Webhook never arrives | Local machine is not reachable; use polling or a tunnel |
-| Sync fails with auth error | GitHub App is not installed on the repository, or the key is malformed |
+| Webhook never arrives | The local machine is not reachable. Use polling or a tunnel. |
+| Sync fails with an auth error | The GitHub App is not installed on the repository, or the key is malformed |

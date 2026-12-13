@@ -1,43 +1,43 @@
 # Runbook
 
-Day-to-day operation of a live instance. Commands assume the API environment unless stated otherwise.
+Day-to-day operation of a live instance. Commands use the API environment unless stated otherwise.
 
 ## Routine checks
 
 ### Daily (or after a deploy)
 
-- [ ] Public site loads on mobile and desktop.
-- [ ] Admin console loads and the owner name is correct.
+- [ ] The public site loads on mobile and desktop.
+- [ ] The admin console loads and the owner name is correct.
 - [ ] The last sync for each repository is `completed`.
-- [ ] No new failure alerts in email or platform logs.
+- [ ] No new failure alerts appear in email or platform logs.
 
 ### Weekly
 
-- [ ] Review **Admin → Snapshots** for failed or unusually large rows.
-- [ ] Confirm the manifest reflects the latest published project.
+- [ ] Review **Admin > Snapshots** for failed or unusually large rows.
+- [ ] Confirm that the manifest reflects the latest published project.
 - [ ] Check storage growth and the number of bundles per repository.
 
 ### Monthly
 
-- [ ] Confirm the offsite export folder for the previous month exists in B2.
+- [ ] Confirm that the offsite export folder for the previous month exists in B2.
 - [ ] Verify `SHA256SUMS` and decrypt the catalog with `restore:open`.
 - [ ] Run a restore drill on at least one repository.
 - [ ] Review access keys and GitHub App permissions.
-- [ ] Confirm database backups are running.
+- [ ] Confirm that database backups run.
 
 ## Common tasks
 
 ### Publish a change
 
-1. Edit the project or post in the console.
+1. Edit the project or post in the admin console.
 2. Press **Publish**.
-3. Confirm the manifest updated and the page refreshed.
+3. Confirm that the manifest updated and the page refreshed.
 
-If the page does not refresh, check `REVALIDATE_SECRET` and that the API can reach `WEB_BASE_URL`.
+If the page does not refresh, check `REVALIDATE_SECRET` and confirm that the API can reach `WEB_BASE_URL`.
 
 ### Force a sync
 
-**Admin → Overview → Sync**, or:
+Press **Sync** in **Admin > Overview**, or run:
 
 ```bash
 curl -X POST https://<api-host>/api/admin/projects/<id>/sync \
@@ -60,20 +60,20 @@ curl -X DELETE https://<api-host>/api/admin/sync/queue/<projectId> \
 
 ### Prune snapshots
 
-Use the Snapshots screen, or:
+Use the Snapshots screen, or run:
 
 ```bash
 curl -X POST https://<api-host>/api/admin/snapshots/prune \
   -H "Authorization: Bearer <owner-api-token>" \
   -H "Content-Type: application/json" \
-  -d '{"keep": 5}'
+  -d '{"status": "all", "keepLatest": 5, "dryRun": false}'
 ```
 
-Pruning is destructive. Export first if a snapshot matters.
+Pruning is destructive. Export first if a snapshot matters. The default request is a dry run.
 
 ### Download a bundle
 
-From **Admin → Snapshots → Download**, or:
+Select **Download** in **Admin > Snapshots**, or run:
 
 ```bash
 curl -L https://<api-host>/api/admin/snapshots/<id>/download \
@@ -83,7 +83,7 @@ curl -L https://<api-host>/api/admin/snapshots/<id>/download \
 
 ## Restore drill
 
-Run at least monthly and after changing storage:
+Run a drill at least monthly and after a storage change:
 
 ```bash
 npm run restore:drill --workspace=apps/api
@@ -93,11 +93,11 @@ Options:
 
 ```bash
 npm run restore:drill --workspace=apps/api -- --latest 2
-npm run restore:drill --workspace=apps/api -- --project <uuid|slug>
+npm run restore:drill --workspace=apps/api -- --project <uuid>
 npm run restore:drill --workspace=apps/api -- --all --keep
 ```
 
-The command exits non-zero on failure. Record the date and result.
+The command exits with a non-zero code on failure. Record the date and result.
 
 ## Failure playbook
 
@@ -109,7 +109,7 @@ The command exits non-zero on failure. Record the date and result.
 4. Check disk space on the API host.
 5. Retry with **Sync**.
 
-If the repository is very large, raise the instance memory/disk or lower `MAX_REPO_SIZE_BYTES` only if you accept exclusion.
+If the repository is unusually large, increase the instance memory or disk. Lower `MAX_REPO_SIZE_BYTES` only if you accept exclusion.
 
 ### The API is asleep or restarted
 
@@ -119,16 +119,16 @@ If the repository is very large, raise the instance memory/disk or lower `MAX_RE
 
 ### The manifest is stale
 
-1. Confirm the API wrote the object (timestamp in the bucket).
-2. Confirm `REVALIDATE_SECRET` matches.
+1. Confirm that the API wrote the object. Check the timestamp in the bucket.
+2. Confirm that `REVALIDATE_SECRET` matches.
 3. Call the revalidate endpoint manually.
-4. Check the web host's cache logs.
+4. Check the web host cache logs.
 
 ### The console shows 502
 
 - The API is down or `API_BASE_URL` is wrong.
-- Check `/health` from the web host's network.
-- Redeploy the web app after fixing the variable.
+- Check `/health` from the web host network.
+- Redeploy the web app after you fix the variable.
 
 ### Passkey lost
 
@@ -138,7 +138,7 @@ Use the reset CLI on the API host:
 npm run auth:reset-passkey --workspace=apps/api
 ```
 
-Then register again at `/admin/login` with `BOOTSTRAP_SETUP_TOKEN`. If the token is unknown, rotate it first in the environment and restart.
+Then register again at `/admin/login` with `BOOTSTRAP_SETUP_TOKEN`. If the token is unknown, rotate it in the environment and restart.
 
 ### Storage is full or expensive
 
@@ -177,9 +177,9 @@ See [CLI reference](../reference/cli.md) for every flag.
 
 ## Incident checklist
 
-1. **Stabilise** — is the public site up? Is the API up?
-2. **Preserve** — do not delete snapshots or buckets during an incident.
-3. **Diagnose** — logs, snapshot rows, `/health`, storage access.
-4. **Recover** — restore or re-sync.
-5. **Verify** — drill, public page, manifest.
-6. **Record** — write down what happened and what changed.
+1. **Stabilise**: Confirm that the public site and the API are up.
+2. **Preserve**: Do not delete snapshots or buckets during an incident.
+3. **Diagnose**: Check logs, snapshot rows, `/health`, and storage access.
+4. **Recover**: Restore or re-sync.
+5. **Verify**: Run a drill and check the public page and manifest.
+6. **Record**: Write down what happened and what changed.
