@@ -89,7 +89,7 @@ export default async function HomePage() {
                     href={`/projects/${featured.slug}`}
                     className="inline-flex min-h-[46px] items-center gap-2 border border-rule px-6 py-3 font-mono text-[11px] uppercase tracking-[0.12em] text-ink transition-colors hover:border-ink"
                   >
-                    Read the case study <span aria-hidden="true">→</span>
+                    Read the case study <span aria-hidden="true">↗</span>
                   </Link>
                 )}
               </div>
@@ -188,7 +188,7 @@ export default async function HomePage() {
 
             {featured ? (
               <>
-                <article className="mt-12 grid gap-8 border-t border-rule pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)] lg:gap-14">
+                <article className="mt-12 grid gap-8 border-t border-rule pt-8 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-10">
                   <div className="flex flex-col">
                     <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-accent">
                       01 / {featured.category || DEFAULT_PROJECT_CATEGORY}
@@ -234,7 +234,7 @@ export default async function HomePage() {
                       href={`/projects/${featured.slug}`}
                       className="mt-8 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink transition-colors hover:text-accent"
                     >
-                      Read case study <span aria-hidden="true">→</span>
+                      Read case study <span aria-hidden="true">↗</span>
                     </Link>
                   </div>
 
@@ -333,6 +333,22 @@ export default async function HomePage() {
               <h2 id="contact-heading" className="mt-6 font-display text-[clamp(2.6rem,5vw,4rem)] leading-[0.98] text-ink">
                 Let&rsquo;s build together.
               </h2>
+              {site.contactLinks.length > 0 && (
+                <ul aria-label="Social profiles" className="mt-6 flex flex-wrap items-center gap-6">
+                  {site.contactLinks.map((link) => (
+                    <li key={`${link.label}:${link.url}`}>
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ink transition-colors hover:text-accent"
+                      >
+                        {link.label} <span aria-hidden="true" className="text-accent">↗</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div className="flex flex-col items-start gap-4 md:items-end">
               <ContactTrigger
@@ -365,8 +381,9 @@ function ProjectCard({ project, index }: { project: PublicProjectDTO; index: num
           {String(index).padStart(2, '0')} / {project.category || DEFAULT_PROJECT_CATEGORY}
         </p>
         <h3 className="mt-2 font-display text-2xl leading-tight text-ink">
-          <Link href={`/projects/${project.slug}`} className="transition-colors hover:text-accent">
-            {project.title}
+          <Link href={`/projects/${project.slug}`} className="inline-flex items-baseline gap-1.5 transition-colors hover:text-accent">
+            <span>{project.title}</span>
+            <span aria-hidden="true" className="text-base text-accent">↗</span>
           </Link>
         </h3>
         <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-secondary">

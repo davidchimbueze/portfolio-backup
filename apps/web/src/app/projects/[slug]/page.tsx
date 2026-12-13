@@ -452,7 +452,7 @@ export default async function ProjectDetailPage({
                   </p>
                 </div>
                 <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent-soft transition-transform group-hover:translate-x-1">
-                  Read case study →
+                  Read case study ↗
                 </span>
               </div>
             </Link>
