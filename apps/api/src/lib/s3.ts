@@ -173,7 +173,7 @@ export class StorageClient {
         Key: 'public-media/public-projects.json',
         Body: JSON.stringify(manifest),
         ContentType: 'application/json; charset=utf-8',
-        CacheControl: 'public, max-age=60, s-maxage=300',
+        CacheControl: 'public, max-age=0, must-revalidate',
       })
     );
   }

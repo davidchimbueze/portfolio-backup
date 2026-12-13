@@ -678,12 +678,18 @@ export default function AdminProjectEditorPage() {
                 <select
                   value={a.fitMode ?? 'auto'}
                   aria-label={`Fit mode for ${a.filename}`}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setError(null);
                     apiProxyFetch(`admin/projects/${id}/media/${a.id}`, {
                       method: 'PATCH',
                       body: JSON.stringify({ fitMode: e.target.value }),
-                    }).then(loadDetail)
-                  }
+                    })
+                      .then(() => {
+                        setStatusMsg(`Updated ${a.filename} fit mode.`);
+                        return loadDetail();
+                      })
+                      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to update fit mode'));
+                  }}
                   className="rounded border border-console-line bg-console-input px-2 py-1 text-[11px] text-console-text"
                 >
                   <option value="auto">fit: auto</option>
@@ -694,12 +700,18 @@ export default function AdminProjectEditorPage() {
                 <select
                   value={a.frameBg ?? 'auto'}
                   aria-label={`Frame backdrop for ${a.filename}`}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setError(null);
                     apiProxyFetch(`admin/projects/${id}/media/${a.id}`, {
                       method: 'PATCH',
                       body: JSON.stringify({ frameBg: e.target.value }),
-                    }).then(loadDetail)
-                  }
+                    })
+                      .then(() => {
+                        setStatusMsg(`Updated ${a.filename} backdrop.`);
+                        return loadDetail();
+                      })
+                      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to update backdrop'));
+                  }}
                   className="rounded border border-console-line bg-console-input px-2 py-1 text-[11px] text-console-text"
                 >
                   <option value="auto">bg: auto</option>
