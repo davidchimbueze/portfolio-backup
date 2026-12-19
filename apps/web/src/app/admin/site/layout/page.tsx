@@ -126,28 +126,9 @@ export default function SiteLayoutPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-[13px] leading-relaxed text-console-muted">
-          Control the home page copy and order, header navigation, and footer skeleton.
-        </p>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleReset}
-            className="rounded border border-console-line px-3.5 py-2 font-mono text-xs text-console-muted transition-colors hover:border-console-text hover:text-console-text"
-          >
-            Reset defaults
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded bg-emerald px-4 py-2 font-mono text-xs font-semibold text-console-bg transition-colors hover:bg-emerald/90 disabled:opacity-50"
-          >
-            {saving ? 'Saving...' : 'Save layout'}
-          </button>
-        </div>
-      </div>
+      <p className="max-w-xl text-[13px] leading-relaxed text-console-muted">
+        Control the home page copy and order, header navigation, and footer skeleton.
+      </p>
 
       {error && (
         <p role="alert" className="rounded border border-danger/40 bg-danger/10 p-3 font-mono text-xs text-danger">
@@ -744,6 +725,35 @@ export default function SiteLayoutPage() {
           </div>
         </div>
       </section>
+
+      {error && (
+        <p role="alert" className="rounded border border-danger/40 bg-danger/10 p-3 font-mono text-xs text-danger">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p className="rounded border border-emerald/40 bg-emerald/10 p-3 font-mono text-xs text-emerald">
+          {message}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-console-line pt-4">
+        <button
+          type="button"
+          onClick={handleReset}
+          className="min-h-[42px] rounded border border-console-line px-4 py-2 font-mono text-xs text-console-muted transition-colors hover:border-console-text hover:text-console-text"
+        >
+          Reset defaults
+        </button>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="min-h-[42px] rounded bg-emerald px-5 py-2 font-mono text-xs font-semibold text-console-bg transition-colors hover:bg-emerald/90 disabled:opacity-50"
+        >
+          {saving ? 'Saving...' : 'Save layout'}
+        </button>
+      </div>
     </div>
   );
 }

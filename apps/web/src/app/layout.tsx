@@ -53,9 +53,15 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const manifest = await fetchPublicManifest();
   const notice = findLatestNotice(manifest.posts);
-  const accentStyle = /^#[0-9a-fA-F]{6}$/.test(manifest.site.themeAccent)
-    ? ({ '--color-accent': manifest.site.themeAccent } as React.CSSProperties)
-    : undefined;
+  const accentVars: Record<string, string> = {};
+  if (/^#[0-9a-fA-F]{6}$/.test(manifest.site.themeAccent)) {
+    accentVars['--color-accent'] = manifest.site.themeAccent;
+  }
+  if (manifest.site.themeAccentHover && /^#[0-9a-fA-F]{6}$/.test(manifest.site.themeAccentHover)) {
+    accentVars['--color-accent-hover'] = manifest.site.themeAccentHover;
+  }
+  const accentStyle =
+    Object.keys(accentVars).length > 0 ? (accentVars as React.CSSProperties) : undefined;
 
   return (
     <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>

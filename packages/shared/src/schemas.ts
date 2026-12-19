@@ -109,6 +109,10 @@ export const updateSiteSettingsSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Use a six-digit hex colour, for example #C13822')
     .optional(),
+  themeAccentHover: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Use a six-digit hex colour, for example #C9351F')
+    .optional(),
   publicLayout: publicLayoutSchema.optional(),
   githubInstallationId: z.number().int().positive().nullable().optional(),
 });
