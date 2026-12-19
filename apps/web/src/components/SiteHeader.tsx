@@ -98,7 +98,7 @@ export function SiteHeader({
               type="button"
               aria-haspopup="dialog"
               onClick={openContact}
-              className="inline-flex min-h-[34px] items-center rounded-[2px] bg-ink px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-paper transition-colors hover:bg-accent"
+              className="inline-flex min-h-[34px] items-center rounded-[2px] bg-accent px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-surface transition-opacity hover:opacity-90"
             >
               {layout.header.contactButtonLabel}
             </button>
@@ -158,7 +158,7 @@ export function SiteHeader({
                 type="button"
                 aria-haspopup="dialog"
                 onClick={openContact}
-                className="inline-flex min-h-[38px] items-center rounded-[2px] bg-ink px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-paper transition-colors hover:bg-accent"
+                className="inline-flex min-h-[38px] items-center rounded-[2px] bg-accent px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-surface transition-opacity hover:opacity-90"
               >
                 {layout.header.contactButtonLabel}
               </button>
