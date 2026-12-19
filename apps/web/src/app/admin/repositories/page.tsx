@@ -159,15 +159,17 @@ export default function AdminRepositoriesPage() {
   const handleSyncAll = async () => {
     setError(null);
     setMessage(null);
-    try {
-      await Promise.all(
-        projects.map((p) => apiProxyFetch(`admin/projects/${p.id}/sync`, { method: 'POST' }))
-      );
-      setMessage(`Queued manual backup sync for ${projects.length} repositories.`);
-      await loadData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sync all failed');
+    const results = await Promise.allSettled(
+      projects.map((p) => apiProxyFetch(`admin/projects/${p.id}/sync`, { method: 'POST' }))
+    );
+    const succeeded = results.filter((r) => r.status === 'fulfilled').length;
+    const failed = results.length - succeeded;
+    if (failed > 0) {
+      setError(`Queued sync for ${succeeded} repositories; ${failed} failed.`);
+    } else {
+      setMessage(`Queued manual backup sync for ${succeeded} repositories.`);
     }
+    await loadData();
   };
 
   const handleSyncNow = async (projectId: string) => {

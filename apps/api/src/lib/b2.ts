@@ -93,18 +93,22 @@ export async function uploadExportFolder(
     const stat = await fsp.stat(filePath);
     if (!stat.isFile()) continue;
 
-    const upload = new Upload({
-      client,
-      params: {
-        Bucket: bucket,
-        Key: `${folderName}/${name}`,
-        Body: fs.createReadStream(filePath),
-        ContentLength: stat.size,
-        ContentType: contentTypeFor(name),
-      },
-    });
-    await upload.done();
-    uploaded.push(name);
+    try {
+      const upload = new Upload({
+        client,
+        params: {
+          Bucket: bucket,
+          Key: `${folderName}/${name}`,
+          Body: fs.createReadStream(filePath),
+          ContentLength: stat.size,
+          ContentType: contentTypeFor(name),
+        },
+      });
+      await upload.done();
+      uploaded.push(name);
+    } catch (err) {
+      console.error(`[b2] failed uploading ${folderName}/${name}:`, err);
+    }
   }
 
   return uploaded;

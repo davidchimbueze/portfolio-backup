@@ -42,6 +42,25 @@ export function opaqueBundleName(index: number): string {
   return `${String(index + 1).padStart(2, '0')}.bundle.age`;
 }
 
+/**
+ * Produces a readable, filesystem-safe bundle filename for Backblaze B2,
+ * e.g. `nairapulse-ai.bundle.age` (or `nairapulse-ai-913fdc9e.bundle.age`
+ * when multiple snapshots for the same repository are exported).
+ */
+export function readableBundleName(
+  slug: string,
+  snapshotId: string,
+  includeSnapshotSuffix = false
+): string {
+  const safeSlug = slug
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'repository';
+  return includeSnapshotSuffix
+    ? `${safeSlug}-${snapshotId.slice(0, 8)}.bundle.age`
+    : `${safeSlug}.bundle.age`;
+}
+
 const MONTH_FOLDER = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
@@ -145,6 +164,10 @@ export async function runOffsiteExport(
     .orderBy(desc(backupSnapshots.createdAt));
 
   const selected = pickLatestPerRepo(rows, Math.max(latestPerRepo, 1));
+  const slugCounts = new Map<string, number>();
+  for (const row of selected) {
+    slugCounts.set(row.slug, (slugCounts.get(row.slug) ?? 0) + 1);
+  }
   const folderName = exportFolderName(folderDate ?? now);
   const workRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'portfolio-export-'));
   const outputDir = path.join(workRoot, folderName);
@@ -153,7 +176,7 @@ export async function runOffsiteExport(
   const exported: ExportedSnapshot[] = [];
   const failures: ExportFailure[] = [];
 
-  for (const [index, row] of selected.entries()) {
+  for (const row of selected) {
     if (!row.bundleObjectKey) {
       failures.push({
         projectId: row.projectId,
@@ -180,7 +203,11 @@ export async function runOffsiteExport(
       // discard a bundle whose branches already verified.
       const tags = await listBundleTags(bundlePath).catch(() => []);
 
-      const encryptedName = opaqueBundleName(index);
+      const encryptedName = readableBundleName(
+        row.slug,
+        row.id,
+        (slugCounts.get(row.slug) ?? 1) > 1
+      );
       const encryptedPath = path.join(outputDir, encryptedName);
       await encryptFileToFile(bundlePath, encryptedPath, ageRecipient);
       const [sha256, stat] = await Promise.all([sha256File(encryptedPath), fs.stat(encryptedPath)]);
@@ -253,13 +280,13 @@ function restoreInstructions(): string {
     'Restore one bundle:',
     '  npm run restore:open --workspace=apps/api -- \\',
     '    --catalog catalog.json.age --identity <identity-file> \\',
-    '    --file 01.bundle.age --to <new-folder>',
+    '    --file <repo-slug>.bundle.age --to <new-folder>',
     '',
     'Without this tool:',
     '  age --decrypt -i <identity-file> -o catalog.json catalog.json.age',
-    '  age --decrypt -i <identity-file> -o 01.bundle 01.bundle.age',
-    '  git bundle verify 01.bundle',
-    '  git clone 01.bundle <new-folder>',
+    '  age --decrypt -i <identity-file> -o <repo-slug>.bundle <repo-slug>.bundle.age',
+    '  git bundle verify <repo-slug>.bundle',
+    '  git clone <repo-slug>.bundle <new-folder>',
     '  git remote add origin <new-repository-url>',
     '  git push origin --all --tags',
     '',

@@ -4,6 +4,7 @@ import {
   foldersToPrune,
   opaqueBundleName,
   pickLatestPerRepo,
+  readableBundleName,
 } from '../src/lib/offsite-export.js';
 
 const row = (projectId: string, day: number) => ({
@@ -33,6 +34,15 @@ describe('monthly export selection', () => {
   it('uses neutral bundle names so bucket listings hide repository names', () => {
     expect(opaqueBundleName(0)).toBe('01.bundle.age');
     expect(opaqueBundleName(9)).toBe('10.bundle.age');
+  });
+
+  it('produces readable, collision-safe bundle names from project slugs', () => {
+    expect(readableBundleName('nairapulse-ai', '913fdc9e-eff1-4bd7-93ee-f0ef60979368')).toBe(
+      'nairapulse-ai.bundle.age'
+    );
+    expect(readableBundleName('nairapulse-ai', '913fdc9e-eff1-4bd7-93ee-f0ef60979368', true)).toBe(
+      'nairapulse-ai-913fdc9e.bundle.age'
+    );
   });
 });
 
