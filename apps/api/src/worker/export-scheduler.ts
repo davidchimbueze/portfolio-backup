@@ -74,7 +74,7 @@ export function readOffsiteCredentials(env = process.env): OffsiteCredentialsSta
     b2: b2 ?? undefined,
     keepMonths: Number.isFinite(keepMonths) && keepMonths >= 1 ? keepMonths : 6,
     latestPerRepo: Number.isFinite(latestPerRepo) && latestPerRepo >= 1 ? latestPerRepo : 1,
-    timezone: env.EXPORT_TIMEZONE?.trim() || undefined,
+    timezone: env.EXPORT_TIMEZONE?.trim() || 'Africa/Lagos',
   };
 }
 
@@ -94,7 +94,7 @@ export function readExportConfig(env = process.env): ExportScheduleConfig | null
     return null;
   }
 
-  const cronExpression = env.EXPORT_CRON?.trim() || '0 3 1 * *';
+  const cronExpression = env.EXPORT_CRON?.trim() || '0 0 1 * *';
   if (!cron.validate(cronExpression)) {
     console.error(`[export] invalid EXPORT_CRON "${cronExpression}"`);
     return null;
@@ -109,7 +109,7 @@ export function readExportConfig(env = process.env): ExportScheduleConfig | null
     cronExpression,
     keepMonths: Number.isFinite(keepMonths) && keepMonths >= 1 ? keepMonths : 6,
     latestPerRepo: Number.isFinite(latestPerRepo) && latestPerRepo >= 1 ? latestPerRepo : 1,
-    timezone: env.EXPORT_TIMEZONE?.trim() || undefined,
+    timezone: env.EXPORT_TIMEZONE?.trim() || 'Africa/Lagos',
   };
 }
 
@@ -255,7 +255,7 @@ export async function executeOffsiteExport(
 
 export function buildCronForDayOfMonth(dayOfMonth: number): string {
   const clamped = Math.min(28, Math.max(1, Math.trunc(dayOfMonth)));
-  return `0 3 ${clamped} * *`;
+  return `0 0 ${clamped} * *`;
 }
 
 /**

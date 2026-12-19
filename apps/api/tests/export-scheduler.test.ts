@@ -38,7 +38,8 @@ describe('export scheduler configuration', () => {
       ...b2,
     });
     expect(config).not.toBeNull();
-    expect(config?.cronExpression).toBe('0 3 1 * *');
+    expect(config?.cronExpression).toBe('0 0 1 * *');
+    expect(config?.timezone).toBe('Africa/Lagos');
     expect(config?.keepMonths).toBe(6);
     expect(config?.latestPerRepo).toBe(1);
     expect(config?.b2.bucket).toBe('portfolio-offsite');

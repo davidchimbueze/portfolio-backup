@@ -115,6 +115,23 @@ export function ContactDialog({
           </div>
         )}
 
+        {site.bookingUrl && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border border-rule bg-paper-deep/60 p-4">
+            <div>
+              <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">Schedule</p>
+              <p className="mt-1 font-display text-xl leading-tight text-ink">Book a time directly</p>
+            </div>
+            <a
+              href={site.bookingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[38px] items-center rounded-[2px] bg-accent px-4 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-surface transition-colors hover:bg-accent-hover"
+            >
+              Book a call <span aria-hidden="true" className="ml-1.5">↗</span>
+            </a>
+          </div>
+        )}
+
         {site.contactLinks.length > 0 && (
           <div className="mt-7">
             <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">Elsewhere</p>

@@ -1,6 +1,6 @@
 import type { PublicPostDTO, PublicProjectDTO, PublicSiteManifestDTO } from '@portfolio/shared';
 
-function normalizeProject(raw: Partial<PublicProjectDTO>): PublicProjectDTO {
+export function normalizeProject(raw: Partial<PublicProjectDTO>): PublicProjectDTO {
   return {
     id: raw.id ?? '',
     slug: raw.slug ?? '',
@@ -34,7 +34,7 @@ function normalizeProject(raw: Partial<PublicProjectDTO>): PublicProjectDTO {
   };
 }
 
-function normalizePost(raw: Partial<PublicPostDTO>): PublicPostDTO {
+export function normalizePost(raw: Partial<PublicPostDTO>): PublicPostDTO {
   return {
     id: raw.id ?? '',
     slug: raw.slug ?? '',

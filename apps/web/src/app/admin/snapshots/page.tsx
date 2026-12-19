@@ -295,7 +295,7 @@ export default function SnapshotsPage() {
             <div className="flex flex-wrap items-end gap-2">
               <div>
                 <label htmlFor="exportDay" className="block font-mono text-[9px] uppercase tracking-[0.12em] text-console-dim">
-                  Monthly day (03:00 {offsite.timezone})
+                  Monthly day (12:00 AM {offsite.timezone === 'Africa/Lagos' ? 'WAT' : offsite.timezone})
                 </label>
                 <select
                   id="exportDay"
