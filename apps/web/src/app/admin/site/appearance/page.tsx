@@ -8,6 +8,7 @@ const INPUT_CLASS =
   'mt-1 w-full rounded border border-console-line bg-console-input px-3 py-2 text-sm text-console-text outline-none transition-colors focus:border-emerald/60';
 
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
+const HOVER_PATTERN = /^(transparent|#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?)$/;
 
 export default function SiteAppearancePage() {
   const [seoTitle, setSeoTitle] = useState('');
@@ -37,8 +38,10 @@ export default function SiteAppearancePage() {
     event.preventDefault();
     setSaved(false);
     setError(null);
-    if (!HEX_PATTERN.test(themeAccent) || !HEX_PATTERN.test(themeAccentHover)) {
-      setError('Use six-digit hex colours, for example #C13822 and #C9351F.');
+    if (!HEX_PATTERN.test(themeAccent) || !HOVER_PATTERN.test(themeAccentHover)) {
+      setError(
+        'Accent must be a 6-digit hex (#C13822). Hover must be "transparent" or a 6/8-digit hex (#C9351F).'
+      );
       return;
     }
     try {
@@ -148,44 +151,72 @@ export default function SiteAppearancePage() {
             </span>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-end gap-4">
-            <div>
-              <label htmlFor="accentHoverPicker" className="block font-mono text-xs text-console-muted">
-                Hover colour
-              </label>
-              <input
-                id="accentHoverPicker"
-                type="color"
-                value={HEX_PATTERN.test(themeAccentHover) ? themeAccentHover : '#C9351F'}
-                onChange={(event) => setThemeAccentHover(event.target.value.toUpperCase())}
-                className="mt-1 h-[42px] w-20 cursor-pointer rounded border border-console-line bg-console-input p-1"
-              />
+          <div className="mt-5 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10px] uppercase text-console-dim">Hover presets:</span>
+              {[
+                { label: 'Default (#C9351F)', value: '#C9351F' },
+                { label: 'Transparent', value: 'transparent' },
+                {
+                  label: 'Soft 80%',
+                  value: `${HEX_PATTERN.test(themeAccent) ? themeAccent : '#C13822'}CC`,
+                },
+                { label: 'Dark (#12100E)', value: '#12100E' },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setThemeAccentHover(preset.value)}
+                  className={`rounded border px-2.5 py-1 font-mono text-[10px] transition-colors ${
+                    themeAccentHover.toLowerCase() === preset.value.toLowerCase()
+                      ? 'border-emerald bg-emerald/15 text-emerald'
+                      : 'border-console-line text-console-muted hover:border-console-text hover:text-console-text'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
             </div>
-            <div className="min-w-[180px] flex-1">
-              <label htmlFor="accentHoverHex" className="block font-mono text-xs text-console-muted">
-                Hover hex value
-              </label>
-              <input
-                id="accentHoverHex"
-                value={themeAccentHover}
-                onChange={(event) => setThemeAccentHover(event.target.value)}
-                placeholder="#C9351F"
-                className={`${INPUT_CLASS} font-mono uppercase`}
-              />
-            </div>
-            <span
-              className="flex h-[42px] items-center gap-2 rounded border border-console-line bg-console-input px-4 font-mono text-xs text-console-muted"
-              aria-live="polite"
-            >
+
+            <div className="flex flex-wrap items-end gap-4">
+              <div>
+                <label htmlFor="accentHoverPicker" className="block font-mono text-xs text-console-muted">
+                  Hover colour
+                </label>
+                <input
+                  id="accentHoverPicker"
+                  type="color"
+                  value={HEX_PATTERN.test(themeAccentHover) ? themeAccentHover : '#C9351F'}
+                  onChange={(event) => setThemeAccentHover(event.target.value.toUpperCase())}
+                  className="mt-1 h-[42px] w-20 cursor-pointer rounded border border-console-line bg-console-input p-1"
+                />
+              </div>
+              <div className="min-w-[180px] flex-1">
+                <label htmlFor="accentHoverHex" className="block font-mono text-xs text-console-muted">
+                  Hover hex or &ldquo;transparent&rdquo;
+                </label>
+                <input
+                  id="accentHoverHex"
+                  value={themeAccentHover}
+                  onChange={(event) => setThemeAccentHover(event.target.value)}
+                  placeholder="#C9351F or transparent"
+                  className={`${INPUT_CLASS} font-mono`}
+                />
+              </div>
               <span
-                className="h-4 w-4 rounded-full border border-console-line"
-                style={{
-                  backgroundColor: HEX_PATTERN.test(themeAccentHover) ? themeAccentHover : 'transparent',
-                }}
-                aria-hidden="true"
-              />
-              Hover preview
-            </span>
+                className="flex h-[42px] items-center gap-2 rounded border border-console-line bg-console-input px-4 font-mono text-xs text-console-muted"
+                aria-live="polite"
+              >
+                <span
+                  className="h-4 w-4 rounded-full border border-console-line"
+                  style={{
+                    backgroundColor: HOVER_PATTERN.test(themeAccentHover) ? themeAccentHover : 'transparent',
+                  }}
+                  aria-hidden="true"
+                />
+                Hover preview
+              </span>
+            </div>
           </div>
         </div>
 
