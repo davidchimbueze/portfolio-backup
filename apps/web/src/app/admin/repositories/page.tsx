@@ -19,13 +19,12 @@ export default function AdminRepositoriesPage() {
   const [repoError, setRepoError] = useState<string | null>(null);
   const [repoQuery, setRepoQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<Record<number, 'showcase' | 'backup_only'>>({});
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [installationId, setInstallationId] = useState('');
-  const [connectionBusy, setConnectionBusy] = useState(false);
-  const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
+  const [installationId, setInstallationId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -72,33 +71,17 @@ export default function AdminRepositoriesPage() {
       .then((data) =>
         setInstallationId(data.githubInstallationId ? String(data.githubInstallationId) : '')
       )
-      .catch(() => undefined);
+      .catch(() => setInstallationId(''));
   }, []);
 
-  const saveConnection = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setConnectionMessage(null);
-    setError(null);
-    const trimmed = installationId.trim();
-    const parsed = trimmed ? Number(trimmed) : null;
-    if (parsed !== null && (!Number.isInteger(parsed) || parsed <= 0)) {
-      setError('Enter a positive whole number for the installation ID, or leave it blank.');
-      return;
-    }
-    setConnectionBusy(true);
-    try {
-      await apiProxyFetch('admin/settings', {
-        method: 'PATCH',
-        body: JSON.stringify({ githubInstallationId: parsed }),
-      });
-      setConnectionMessage('GitHub connection saved. Repository lists will use the new installation.');
-      await loadRepos();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save the GitHub connection');
-    } finally {
-      setConnectionBusy(false);
-    }
-  };
+  useEffect(() => {
+    if (!importModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setImportModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [importModalOpen]);
 
   const filteredRepos = useMemo(() => {
     const needle = repoQuery.trim().toLowerCase();
@@ -113,6 +96,27 @@ export default function AdminRepositoriesPage() {
       else next[repoId] = 'showcase';
       return next;
     });
+  };
+
+  const allVisibleSelected =
+    filteredRepos.length > 0 && filteredRepos.every((repo) => Boolean(selectedIds[repo.id]));
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => {
+        const next = { ...prev };
+        for (const repo of filteredRepos) delete next[repo.id];
+        return next;
+      });
+    } else {
+      setSelectedIds((prev) => {
+        const next = { ...prev };
+        for (const repo of filteredRepos) {
+          if (!next[repo.id]) next[repo.id] = 'showcase';
+        }
+        return next;
+      });
+    }
   };
 
   const handleBulkImport = async () => {
@@ -141,7 +145,9 @@ export default function AdminRepositoriesPage() {
       });
 
       setSelectedIds({});
-      setMessage(`Imported ${payload.length} repositories and queued initial backups.`);
+      setRepoQuery('');
+      setImportModalOpen(false);
+      setMessage(`Imported ${payload.length} ${payload.length === 1 ? 'repository' : 'repositories'} and queued initial backups.`);
       await Promise.all([loadData(), loadRepos()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Import failed');
@@ -222,21 +228,42 @@ export default function AdminRepositoriesPage() {
     }
   };
 
+  const selectedCount = Object.keys(selectedIds).length;
+
   return (
-    <main id="main-content" className="mx-auto max-w-[1200px] space-y-8">
+    <main id="main-content" className="mx-auto max-w-[1200px] space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[2.4rem] leading-none text-console-text">Repositories.</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-[2.4rem] leading-none text-console-text">Repositories.</h1>
+            {installationId && (
+              <Link
+                href="/admin/site/integrations"
+                className="inline-flex items-center gap-1.5 rounded border border-console-line bg-console px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-console-muted transition-colors hover:border-emerald/50 hover:text-emerald"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald" aria-hidden="true" />
+                GitHub App #{installationId} · Settings →
+              </Link>
+            )}
+          </div>
           <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-console-dim">
             {projects.length} total · {projects.filter((p) => p.visibility === 'public').length} public ·{' '}
             {projects.filter((p) => p.publishState === 'published').length} published
           </p>
         </div>
+
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={handleSyncAll}
+            onClick={() => setImportModalOpen(true)}
             className="min-h-[38px] rounded-[2px] bg-emerald px-4 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-console-bg transition-colors hover:bg-emerald/90"
+          >
+            + Import Repositories{!repoLoading && repoCounts.available > 0 ? ` (${repoCounts.available})` : ''}
+          </button>
+          <button
+            type="button"
+            onClick={handleSyncAll}
+            className="min-h-[38px] rounded-[2px] border border-console-line px-4 py-2 font-mono text-[10px] uppercase tracking-[0.1em] text-console-muted transition-colors hover:border-emerald/50 hover:text-emerald"
           >
             Sync all
           </button>
@@ -257,51 +284,31 @@ export default function AdminRepositoriesPage() {
             </p>
           )}
           {message && (
-            <p className="border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[10px] text-emerald">{message}</p>
+            <p className="border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[10px] text-emerald">
+              {message}
+            </p>
           )}
         </div>
       )}
 
-      <section aria-labelledby="connection-heading" className="border border-console-line bg-console p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      {installationId === '' && (
+        <section aria-labelledby="setup-connection-heading" className="flex flex-wrap items-center justify-between gap-4 border border-amber/40 bg-amber/10 p-4">
           <div>
-            <h2 id="connection-heading" className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">
-              GitHub connection
+            <h2 id="setup-connection-heading" className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-amber">
+              GitHub App not linked
             </h2>
-            <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-console-muted">
-              The installation ID links this console to your GitHub App. The API normally discovers it
-              during setup. Set it here when you move to a new installation.
+            <p className="mt-1 text-xs text-console-muted">
+              Set your GitHub App Installation ID in Site Settings to pull and back up repositories.
             </p>
           </div>
-          <form onSubmit={saveConnection} className="flex flex-wrap items-end gap-2">
-            <div>
-              <label htmlFor="installationId" className="block font-mono text-[10px] uppercase tracking-[0.12em] text-console-dim">
-                Installation ID
-              </label>
-              <input
-                id="installationId"
-                value={installationId}
-                onChange={(event) => setInstallationId(event.target.value)}
-                placeholder="12345678"
-                inputMode="numeric"
-                className="mt-1 w-48 rounded border border-console-line bg-console-input px-3 py-2 font-mono text-xs text-console-text focus:border-console-focus focus:outline-none"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={connectionBusy}
-              className="min-h-[38px] rounded border border-console-line bg-console-elevated px-3.5 py-1.5 font-mono text-xs text-console-text transition-colors hover:border-emerald/50 hover:text-emerald disabled:opacity-50"
-            >
-              {connectionBusy ? 'Saving…' : 'Save connection'}
-            </button>
-          </form>
-        </div>
-        {connectionMessage && (
-          <p className="mt-3 border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[10px] text-emerald">
-            {connectionMessage}
-          </p>
-        )}
-      </section>
+          <Link
+            href="/admin/site/integrations"
+            className="rounded border border-amber/50 bg-console px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-amber hover:bg-amber/10"
+          >
+            Configure Integration →
+          </Link>
+        </section>
+      )}
 
       {/* Repositories Table */}
       <section aria-labelledby="repos-heading">
@@ -323,104 +330,162 @@ export default function AdminRepositoriesPage() {
         />
       </section>
 
-      {/* GitHub Smart Importer */}
-      <section id="importer" aria-labelledby="importer-heading" className="border border-console-line bg-console p-5">
-        <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-emerald">Smart importer</p>
-        <h2 id="importer-heading" className="mt-3 font-display text-[1.9rem] leading-tight text-console-text">
-          Pull repos, not forms.
-        </h2>
-        <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-console-muted">
-          Reads README, stack, languages and images on import, then backs up the default branch. Only repositories
-          that are not yet connected are listed.
-        </p>
-
-        <p className="mt-4 font-mono text-[8px] uppercase tracking-[0.14em] text-console-dim">
-          {repoLoading
-            ? 'Loading available repositories…'
-            : `${repoCounts.available} available · ${repoCounts.connected} connected`}
-        </p>
-
-        {repoError && (
-          <p role="alert" className="mt-3 border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-[9px] text-danger">
-            {repoError}
-          </p>
-        )}
-
-        {repoCounts.available > 0 && (
-          <input
-            type="search"
-            value={repoQuery}
-            onChange={(event) => setRepoQuery(event.target.value)}
-            placeholder="Filter repositories"
-            aria-label="Filter available repositories"
-            className="mt-3 w-full max-w-md rounded-[2px] border border-console-line bg-console-input px-2.5 py-2 font-mono text-[10px] text-console-text placeholder:text-console-dim focus:border-console-focus focus:outline-none"
-          />
-        )}
-
-        {!repoLoading && repoCounts.available === 0 && !repoError ? (
-          <p className="mt-4 border border-dashed border-console-line px-4 py-6 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-console-dim">
-            {repoCounts.total === 0
-              ? 'No repositories found in this installation.'
-              : 'Every repository in this installation is already imported.'}
-          </p>
-        ) : filteredRepos.length > 0 ? (
-          <div className="mt-3 max-w-2xl">
-            <ul className="max-h-64 divide-y divide-console-line overflow-y-auto border border-console-line">
-              {filteredRepos.map((repo) => {
-                const mode = selectedIds[repo.id];
-                return (
-                  <li key={repo.id} className="flex items-center justify-between gap-2 px-2.5 py-2">
-                    <label className="flex min-w-0 items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(mode)}
-                        onChange={() => toggleRepoSelect(repo.id)}
-                        className="h-3.5 w-3.5 accent-emerald"
-                      />
-                      <span className="truncate font-mono text-[9.5px] text-console-muted">
-                        {repo.fullName}
-                      </span>
-                    </label>
-                    {mode && (
-                      <select
-                        value={mode}
-                        onChange={(e) =>
-                          setSelectedIds((prev) => ({
-                            ...prev,
-                            [repo.id]: e.target.value as 'showcase' | 'backup_only',
-                          }))
-                        }
-                        className="shrink-0 border border-console-line bg-console px-1 py-0.5 font-mono text-[8px] text-console-muted"
-                        aria-label={`Import mode for ${repo.fullName}`}
-                      >
-                        <option value="showcase">Showcase</option>
-                        <option value="backup_only">Backup only</option>
-                      </select>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-
-            {Object.keys(selectedIds).length > 0 && (
+      {/* Import Repositories Modal */}
+      {importModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="importer-modal-heading"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setImportModalOpen(false);
+          }}
+        >
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-console-line bg-console shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-console-line px-6 py-4">
+              <div>
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-emerald">
+                  Smart importer
+                </p>
+                <h2 id="importer-modal-heading" className="mt-1 font-display text-2xl leading-tight text-console-text">
+                  Pull Repositories
+                </h2>
+                <p className="mt-1 text-xs text-console-muted">
+                  Reads README, stack, languages, and images on import, then backs up the default branch.
+                </p>
+              </div>
               <button
                 type="button"
-                disabled={importing}
-                onClick={handleBulkImport}
-                className="mt-3 min-h-[36px] w-full rounded-[2px] bg-emerald px-3 py-2 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-console-bg disabled:opacity-50"
+                onClick={() => setImportModalOpen(false)}
+                className="rounded border border-console-line px-2.5 py-1 font-mono text-xs text-console-muted hover:text-console-text"
               >
-                {importing ? 'Importing…' : `Import ${Object.keys(selectedIds).length} selected`}
+                Close
               </button>
-            )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-console-line bg-console-bg/40 px-6 py-3">
+              <input
+                type="search"
+                value={repoQuery}
+                onChange={(e) => setRepoQuery(e.target.value)}
+                placeholder="Filter available repositories…"
+                aria-label="Filter available repositories"
+                className="min-w-[220px] flex-1 rounded border border-console-line bg-console-input px-3 py-1.5 font-mono text-xs text-console-text placeholder:text-console-dim focus:border-console-focus focus:outline-none"
+              />
+              <div className="flex items-center gap-3 font-mono text-[10px] text-console-dim">
+                <span>
+                  {repoLoading
+                    ? 'Loading…'
+                    : `${repoCounts.available} available · ${repoCounts.connected} connected`}
+                </span>
+                {filteredRepos.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={toggleSelectAllVisible}
+                    className="rounded border border-console-line px-2.5 py-1 text-console-muted hover:border-emerald/50 hover:text-emerald"
+                  >
+                    {allVisibleSelected ? 'Clear' : 'Select all'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 py-4">
+              {repoError && (
+                <p role="alert" className="mb-3 rounded border border-danger/40 bg-danger/10 p-3 font-mono text-xs text-danger">
+                  {repoError}
+                </p>
+              )}
+
+              {repoLoading ? (
+                <p className="py-10 text-center font-mono text-xs text-console-dim">
+                  Fetching repositories from GitHub…
+                </p>
+              ) : repoCounts.available === 0 && !repoError ? (
+                <p className="rounded border border-dashed border-console-line px-4 py-10 text-center font-mono text-xs text-console-dim">
+                  {repoCounts.total === 0
+                    ? 'No repositories found in this installation.'
+                    : 'Every repository in this installation is already imported.'}
+                </p>
+              ) : filteredRepos.length === 0 ? (
+                <p className="rounded border border-dashed border-console-line px-4 py-10 text-center font-mono text-xs text-console-dim">
+                  No repositories match “{repoQuery}”.
+                </p>
+              ) : (
+                <ul className="divide-y divide-console-line rounded border border-console-line">
+                  {filteredRepos.map((repo) => {
+                    const mode = selectedIds[repo.id];
+                    return (
+                      <li
+                        key={repo.id}
+                        className={`flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 transition-colors ${
+                          mode ? 'bg-emerald/5' : 'hover:bg-console-elevated/40'
+                        }`}
+                      >
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(mode)}
+                            onChange={() => toggleRepoSelect(repo.id)}
+                            className="h-4 w-4 accent-emerald"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate font-mono text-xs text-console-text">
+                              {repo.fullName}
+                            </p>
+                            <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-console-dim">
+                              Branch: {repo.defaultBranch}
+                            </p>
+                          </div>
+                        </label>
+                        {mode && (
+                          <select
+                            value={mode}
+                            onChange={(e) =>
+                              setSelectedIds((prev) => ({
+                                ...prev,
+                                [repo.id]: e.target.value as 'showcase' | 'backup_only',
+                              }))
+                            }
+                            aria-label={`Import mode for ${repo.fullName}`}
+                            className="shrink-0 rounded border border-console-line bg-console-input px-2 py-1 font-mono text-[10px] text-console-text"
+                          >
+                            <option value="showcase">Showcase</option>
+                            <option value="backup_only">Backup only</option>
+                          </select>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-console-line bg-console-bg/40 px-6 py-3">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-console-dim">
+                {selectedCount} {selectedCount === 1 ? 'repository' : 'repositories'} selected
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setImportModalOpen(false)}
+                  className="rounded border border-console-line px-3.5 py-2 font-mono text-xs text-console-muted hover:text-console-text"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={importing || selectedCount === 0}
+                  onClick={handleBulkImport}
+                  className="rounded bg-emerald px-4 py-2 font-mono text-xs font-semibold text-console-bg transition-colors hover:bg-emerald/90 disabled:opacity-40"
+                >
+                  {importing ? 'Importing…' : `Import ${selectedCount > 0 ? selectedCount : ''} Selected`}
+                </button>
+              </div>
+            </div>
           </div>
-        ) : (
-          repos.length > 0 && (
-            <p className="mt-3 border border-dashed border-console-line px-4 py-4 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-console-dim">
-              No repositories match “{repoQuery}”.
-            </p>
-          )
-        )}
-      </section>
+        </div>
+      )}
     </main>
   );
 }

@@ -7,6 +7,7 @@ const TABS = [
   { href: '/admin/site/profile', label: 'Profile' },
   { href: '/admin/site/appearance', label: 'Appearance' },
   { href: '/admin/site/layout', label: 'Layout' },
+  { href: '/admin/site/integrations', label: 'Integrations' },
 ];
 
 export default function SiteSettingsLayout({ children }: { children: React.ReactNode }) {
