@@ -154,6 +154,7 @@ export async function buildPublicManifest(db: Database, storage: StorageClient):
     seoTitle: settingsRow?.seoTitle ?? '',
     seoDescription: settingsRow?.seoDescription ?? '',
     themeAccent: settingsRow?.themeAccent ?? '#C13822',
+    themeAccentHover: settingsRow?.themeAccentHover ?? '#C9351F',
     avatarUrl: settingsRow?.avatarObjectKey ? storage.getPublicUrl(settingsRow.avatarObjectKey) : '',
     resumeUrl: settingsRow?.resumeObjectKey ? storage.getPublicUrl(settingsRow.resumeObjectKey) : '',
     ogImageUrl: settingsRow?.ogImageObjectKey ? storage.getPublicUrl(settingsRow.ogImageObjectKey) : '',

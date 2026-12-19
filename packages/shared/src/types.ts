@@ -35,6 +35,7 @@ export interface SiteSettingsDTO {
   seoTitle: string;
   seoDescription: string;
   themeAccent: string;
+  themeAccentHover?: string;
   avatarUrl: string;
   resumeUrl: string;
   ogImageUrl: string;

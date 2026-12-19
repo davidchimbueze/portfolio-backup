@@ -13,6 +13,7 @@ export default function SiteAppearancePage() {
   const [seoTitle, setSeoTitle] = useState('');
   const [seoDescription, setSeoDescription] = useState('');
   const [themeAccent, setThemeAccent] = useState('#C13822');
+  const [themeAccentHover, setThemeAccentHover] = useState('#C9351F');
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,6 +23,7 @@ export default function SiteAppearancePage() {
       setSeoTitle(data.seoTitle);
       setSeoDescription(data.seoDescription);
       setThemeAccent(data.themeAccent || '#C13822');
+      setThemeAccentHover(data.themeAccentHover || '#C9351F');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load appearance settings');
     }
@@ -35,14 +37,14 @@ export default function SiteAppearancePage() {
     event.preventDefault();
     setSaved(false);
     setError(null);
-    if (!HEX_PATTERN.test(themeAccent)) {
-      setError('Use a six-digit hex colour, for example #C13822.');
+    if (!HEX_PATTERN.test(themeAccent) || !HEX_PATTERN.test(themeAccentHover)) {
+      setError('Use six-digit hex colours, for example #C13822 and #C9351F.');
       return;
     }
     try {
       await apiProxyFetch('admin/settings', {
         method: 'PATCH',
-        body: JSON.stringify({ seoTitle, seoDescription, themeAccent }),
+        body: JSON.stringify({ seoTitle, seoDescription, themeAccent, themeAccentHover }),
       });
       setSaved(true);
     } catch (err) {
@@ -143,6 +145,46 @@ export default function SiteAppearancePage() {
                 aria-hidden="true"
               />
               Preview
+            </span>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-end gap-4">
+            <div>
+              <label htmlFor="accentHoverPicker" className="block font-mono text-xs text-console-muted">
+                Hover colour
+              </label>
+              <input
+                id="accentHoverPicker"
+                type="color"
+                value={HEX_PATTERN.test(themeAccentHover) ? themeAccentHover : '#C9351F'}
+                onChange={(event) => setThemeAccentHover(event.target.value.toUpperCase())}
+                className="mt-1 h-[42px] w-20 cursor-pointer rounded border border-console-line bg-console-input p-1"
+              />
+            </div>
+            <div className="min-w-[180px] flex-1">
+              <label htmlFor="accentHoverHex" className="block font-mono text-xs text-console-muted">
+                Hover hex value
+              </label>
+              <input
+                id="accentHoverHex"
+                value={themeAccentHover}
+                onChange={(event) => setThemeAccentHover(event.target.value)}
+                placeholder="#C9351F"
+                className={`${INPUT_CLASS} font-mono uppercase`}
+              />
+            </div>
+            <span
+              className="flex h-[42px] items-center gap-2 rounded border border-console-line bg-console-input px-4 font-mono text-xs text-console-muted"
+              aria-live="polite"
+            >
+              <span
+                className="h-4 w-4 rounded-full border border-console-line"
+                style={{
+                  backgroundColor: HEX_PATTERN.test(themeAccentHover) ? themeAccentHover : 'transparent',
+                }}
+                aria-hidden="true"
+              />
+              Hover preview
             </span>
           </div>
         </div>

@@ -59,6 +59,7 @@ export const siteSettings = pgTable(
     seoTitle: text('seo_title').notNull().default(''),
     seoDescription: text('seo_description').notNull().default(''),
     themeAccent: text('theme_accent').notNull().default('#C13822'),
+    themeAccentHover: text('theme_accent_hover').notNull().default('#C9351F'),
     // Site-level identity assets live in the public bucket under public-media/site/*.
     avatarObjectKey: text('avatar_object_key').notNull().default(''),
     resumeObjectKey: text('resume_object_key').notNull().default(''),
