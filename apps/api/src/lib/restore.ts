@@ -72,14 +72,13 @@ export async function verifySnapshotBundle(
   };
 
   try {
-    // `bundle verify` only proves the header and prerequisites are readable.
-    // A truncated bundle can pass it, so "verified" is claimed only after the
-    // objects are actually fetched into a scratch repository.
-    await git(['bundle', 'verify', bundlePath]);
-
     const restoreDir = await fs.mkdtemp(path.join(os.tmpdir(), 'portfolio-restore-'));
     try {
       await git(['init', '--quiet', '--bare', restoreDir]);
+      // `bundle verify` requires a git repository context and only proves the
+      // header and prerequisites are readable. A truncated bundle can pass it,
+      // so "verified" is claimed only after fetching into the scratch repo.
+      await git(['bundle', 'verify', bundlePath], restoreDir);
       await git(['fetch', '--quiet', bundlePath, '+refs/heads/*:refs/heads/*'], restoreDir);
       const stdout = await git(
         ['for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads'],
