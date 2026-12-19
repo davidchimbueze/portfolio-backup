@@ -192,10 +192,24 @@ export default function SnapshotsPage() {
         folderName: string;
         exportedCount: number;
         uploadedCount: number;
+        failures?: Array<{ projectId: string; snapshotId: string; error: string }>;
       }>('admin/backups/offsite/run', { method: 'POST' });
-      setOffsiteMessage(
-        `Secondary backup uploaded to ${res.folderName} (${res.exportedCount} repo(s), ${res.uploadedCount} file(s)).`
-      );
+      if (res.exportedCount === 0) {
+        const firstErr = res.failures?.[0]?.error;
+        setError(
+          firstErr
+            ? `Secondary backup failed (${res.failures?.length ?? 0} snapshot(s)): ${firstErr}`
+            : 'No completed snapshots available to export.'
+        );
+      } else if (!res.ok) {
+        setOffsiteMessage(
+          `Secondary backup partially uploaded to ${res.folderName} (${res.exportedCount} repo(s), ${res.uploadedCount} file(s); ${res.failures?.length ?? 0} failed).`
+        );
+      } else {
+        setOffsiteMessage(
+          `Secondary backup uploaded to ${res.folderName} (${res.exportedCount} repo(s), ${res.uploadedCount} file(s)).`
+        );
+      }
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Secondary backup failed');

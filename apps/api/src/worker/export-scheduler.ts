@@ -165,12 +165,15 @@ export async function executeOffsiteExport(
     }
 
     if (result.exported.length === 0) {
-      const msg = 'No completed snapshots available to export.';
+      const msg =
+        result.failures.length > 0
+          ? `${result.failures.length} snapshot(s) failed: ${result.failures[0]!.error}`
+          : 'No completed snapshots available to export.';
       await db
         .update(siteSettings)
         .set({
           lastExportAt: startedAt,
-          lastExportStatus: 'empty',
+          lastExportStatus: result.failures.length > 0 ? 'failed' : 'empty',
           lastExportFolder: '',
           lastExportError: msg,
         })
