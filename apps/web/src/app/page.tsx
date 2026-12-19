@@ -165,7 +165,8 @@ export default async function HomePage() {
               }
 
               case 'about': {
-                if (site.showBio === false || site.bioMd.trim().length === 0) return null;
+                if (site.showBio === false) return null;
+                if (site.bioMd.trim().length === 0 && site.skills.length === 0) return null;
                 return (
                   <section key="about" aria-labelledby="about-heading" className="border-b border-rule">
                     <div className="mx-auto grid max-w-[1280px] gap-8 px-5 py-14 sm:px-10 md:grid-cols-[220px_minmax(0,1fr)] md:gap-16 lg:px-20 lg:py-16">
@@ -174,7 +175,7 @@ export default async function HomePage() {
                           {section.eyebrow || 'About'}
                         </p>
                         <h2 id="about-heading" className="mt-3 font-display text-3xl leading-tight text-ink">
-                          {site.ownerName}
+                          {section.heading?.trim() || site.ownerName}
                         </h2>
                         {site.location && (
                           <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">
@@ -183,11 +184,13 @@ export default async function HomePage() {
                         )}
                       </div>
                       <div className="min-w-0 space-y-6">
-                        <div className="editorial-copy max-w-[68ch]">
-                          <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>
-                            {site.bioMd}
-                          </Markdown>
-                        </div>
+                        {site.bioMd.trim().length > 0 && (
+                          <div className="editorial-copy max-w-[68ch]">
+                            <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>
+                              {site.bioMd}
+                            </Markdown>
+                          </div>
+                        )}
                         {(section.showSkills ?? true) && site.skills.length > 0 && (
                           <ul aria-label="Core skills" className="flex flex-wrap gap-1.5">
                             {site.skills.map((skill) => (
@@ -352,9 +355,11 @@ export default async function HomePage() {
                           {projects.length} {projects.length === 1 ? 'repository' : 'repositories'}
                         </p>
                       </div>
-                      <h2 id="index-heading" className="mt-6 font-display text-[clamp(2.4rem,4.4vw,3.4rem)] leading-none text-ink">
-                        {section.heading || 'Every repository, indexed.'}
-                      </h2>
+                      {section.heading?.trim() && (
+                        <h2 id="index-heading" className="mt-6 font-display text-[clamp(2.4rem,4.4vw,3.4rem)] leading-none text-ink">
+                          {section.heading.trim()}
+                        </h2>
+                      )}
                       <div className="mt-10">
                         <ProjectIndex projects={projects} />
                       </div>
@@ -378,9 +383,11 @@ export default async function HomePage() {
                           All notes ({posts.length}) →
                         </Link>
                       </div>
-                      <h2 id="writing-heading" className="mt-6 font-display text-[clamp(2.4rem,4.4vw,3.4rem)] leading-none text-ink">
-                        {section.heading || 'Engineering notes.'}
-                      </h2>
+                      {section.heading?.trim() && (
+                        <h2 id="writing-heading" className="mt-6 font-display text-[clamp(2.4rem,4.4vw,3.4rem)] leading-none text-ink">
+                          {section.heading.trim()}
+                        </h2>
+                      )}
 
                       <ul className="mt-10 divide-y divide-rule border-y border-rule">
                         {posts.slice(0, postsLimit).map((post) => (
@@ -413,9 +420,11 @@ export default async function HomePage() {
                         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
                           {num} — {section.eyebrow || 'Contact'}
                         </p>
-                        <h2 id="contact-heading" className="mt-6 font-display text-[clamp(2.6rem,5vw,4rem)] leading-[0.98] text-ink">
-                          {section.heading || 'Let’s build together.'}
-                        </h2>
+                        {section.heading?.trim() && (
+                          <h2 id="contact-heading" className="mt-6 font-display text-[clamp(2.6rem,5vw,4rem)] leading-[0.98] text-ink">
+                            {section.heading.trim()}
+                          </h2>
+                        )}
                         {(section.showSocialLinks ?? true) && site.contactLinks.length > 0 && (
                           <ul aria-label="Social profiles" className="mt-6 flex flex-wrap items-center gap-6">
                             {site.contactLinks.map((link) => (
@@ -519,6 +528,7 @@ function CornerTicks() {
 }
 
 function availabilityLabel(site: SiteSettingsDTO): string {
+  if (site.availabilityNote?.trim()) return site.availabilityNote.trim();
   if (site.availabilityStatus === 'open') return 'Open to roles';
   if (site.availabilityStatus === 'limited') return 'Limited availability';
   return 'Unavailable';

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { AvailabilityStatus, SiteSettingsDTO } from '@portfolio/shared';
 import { apiProxyFetch } from '@/lib/api';
@@ -318,11 +319,16 @@ export default function SiteProfilePage() {
       )}
 
       <form onSubmit={handleSave} className="space-y-5 rounded-lg border border-console-line bg-console p-6">
-        <div>
-          <h2 className="text-base font-semibold text-console-text">Identity</h2>
-          <p className="mt-1 font-mono text-xs text-console-dim">
-            The owner name and role line appear in the header and metadata fallback.
-          </p>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-console-text">Identity</h2>
+            <p className="mt-1 font-mono text-xs text-console-dim">
+              The owner name and role line appear in the header and metadata fallback.
+            </p>
+          </div>
+          <Link href="/admin/media" className="font-mono text-xs text-emerald hover:underline">
+            Portrait, résumé &amp; OG image →
+          </Link>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">

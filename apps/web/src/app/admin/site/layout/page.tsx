@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
   DEFAULT_PUBLIC_LAYOUT,
@@ -55,6 +56,7 @@ export default function SiteLayoutPage() {
   );
   const [heroTitle, setHeroTitle] = useState('');
   const [tagline, setTagline] = useState('');
+  const [bioMd, setBioMd] = useState('');
   const [ownerName, setOwnerName] = useState('Portfolio Owner');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -67,13 +69,22 @@ export default function SiteLayoutPage() {
       ownerName?: string;
       heroTitle?: string;
       tagline?: string;
+      bioMd?: string;
+      showBio?: boolean;
       publicLayout?: PublicLayoutConfig;
     }>('admin/settings')
       .then((res) => {
         if (res.ownerName?.trim()) setOwnerName(res.ownerName.trim());
         setHeroTitle(res.heroTitle ?? '');
         setTagline(res.tagline ?? '');
-        setLayout(resolvePublicLayout(res.publicLayout));
+        setBioMd(res.bioMd ?? '');
+        const resolved = resolvePublicLayout(res.publicLayout);
+        if (res.showBio === false) {
+          resolved.sections = resolved.sections.map((s) =>
+            s.id === 'about' ? { ...s, enabled: false } : s
+          );
+        }
+        setLayout(resolved);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load public layout'))
       .finally(() => setLoading(false));
@@ -101,9 +112,16 @@ export default function SiteLayoutPage() {
     setError('');
     setMessage('');
     try {
+      const aboutEnabled = layout.sections.find((s) => s.id === 'about')?.enabled ?? true;
       const res = await apiProxyFetch<{ publicLayout: PublicLayoutConfig }>('admin/settings', {
         method: 'PATCH',
-        body: JSON.stringify({ publicLayout: layout, heroTitle, tagline }),
+        body: JSON.stringify({
+          publicLayout: layout,
+          heroTitle,
+          tagline,
+          bioMd,
+          showBio: aboutEnabled,
+        }),
       });
       setLayout(resolvePublicLayout(res.publicLayout));
       setMessage('Public layout saved and revalidated.');
@@ -281,7 +299,8 @@ export default function SiteLayoutPage() {
                       </div>
                     )}
 
-                    {(section.id === 'work' ||
+                    {(section.id === 'about' ||
+                      section.id === 'work' ||
                       section.id === 'index' ||
                       section.id === 'writing' ||
                       section.id === 'contact') && (
@@ -291,6 +310,7 @@ export default function SiteLayoutPage() {
                         </label>
                         <input
                           value={section.heading ?? ''}
+                          placeholder={section.id === 'about' ? `Defaults to ${ownerName}` : 'Optional heading'}
                           onChange={(e) => updateSection(section.id, { heading: e.target.value })}
                           className={INPUT_CLASS}
                         />
@@ -374,7 +394,27 @@ export default function SiteLayoutPage() {
                     )}
 
                     {section.id === 'about' && (
-                      <div className="flex items-center pt-4">
+                      <div className="space-y-3 sm:col-span-2">
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label htmlFor="layoutBioMd" className="block font-mono text-[10px] uppercase text-console-dim">
+                              About / Bio (Markdown)
+                            </label>
+                            <Link
+                              href="/admin/site/profile"
+                              className="font-mono text-[10px] text-emerald hover:underline"
+                            >
+                              Edit skills &amp; location in Profile →
+                            </Link>
+                          </div>
+                          <textarea
+                            id="layoutBioMd"
+                            rows={4}
+                            value={bioMd}
+                            onChange={(e) => setBioMd(e.target.value)}
+                            className={`${INPUT_CLASS} font-mono text-xs`}
+                          />
+                        </div>
                         <label className="flex items-center gap-2 font-mono text-xs text-console-muted">
                           <input
                             type="checkbox"
@@ -722,6 +762,118 @@ export default function SiteLayoutPage() {
                 className="flex-1 rounded border border-console-line bg-console-input px-2.5 py-1.5 text-xs text-console-text"
               />
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Contact Dialog */}
+      <section className="space-y-4 rounded-lg border border-console-line bg-console p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald">
+            Contact Dialog
+          </h2>
+          <Link href="/admin/media" className="font-mono text-[10px] text-emerald hover:underline">
+            Manage portrait, résumé &amp; social preview in Media →
+          </Link>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-console-dim">
+              Dialog Eyebrow
+            </label>
+            <input
+              value={layout.contactDialog?.eyebrow ?? 'Contact'}
+              onChange={(e) =>
+                setLayout((prev) => ({
+                  ...prev,
+                  contactDialog: {
+                    ...DEFAULT_PUBLIC_LAYOUT.contactDialog!,
+                    ...prev.contactDialog,
+                    eyebrow: e.target.value,
+                  },
+                }))
+              }
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-console-dim">
+              Dialog Heading
+            </label>
+            <input
+              value={layout.contactDialog?.heading ?? 'Let’s talk.'}
+              onChange={(e) =>
+                setLayout((prev) => ({
+                  ...prev,
+                  contactDialog: {
+                    ...DEFAULT_PUBLIC_LAYOUT.contactDialog!,
+                    ...prev.contactDialog,
+                    heading: e.target.value,
+                  },
+                }))
+              }
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block font-mono text-[10px] uppercase text-console-dim">
+              Dialog Subtitle
+            </label>
+            <input
+              value={
+                layout.contactDialog?.subtitle ??
+                'Tell me what you are building, or send a note about a role.'
+              }
+              onChange={(e) =>
+                setLayout((prev) => ({
+                  ...prev,
+                  contactDialog: {
+                    ...DEFAULT_PUBLIC_LAYOUT.contactDialog!,
+                    ...prev.contactDialog,
+                    subtitle: e.target.value,
+                  },
+                }))
+              }
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-console-dim">
+              Social Links Section Label
+            </label>
+            <input
+              value={layout.contactDialog?.elsewhereLabel ?? 'Elsewhere'}
+              onChange={(e) =>
+                setLayout((prev) => ({
+                  ...prev,
+                  contactDialog: {
+                    ...DEFAULT_PUBLIC_LAYOUT.contactDialog!,
+                    ...prev.contactDialog,
+                    elsewhereLabel: e.target.value,
+                  },
+                }))
+              }
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-console-dim">
+              Book Call Button Label
+            </label>
+            <input
+              value={layout.contactDialog?.bookCallLabel ?? 'Book a call'}
+              onChange={(e) =>
+                setLayout((prev) => ({
+                  ...prev,
+                  contactDialog: {
+                    ...DEFAULT_PUBLIC_LAYOUT.contactDialog!,
+                    ...prev.contactDialog,
+                    bookCallLabel: e.target.value,
+                  },
+                }))
+              }
+              className={INPUT_CLASS}
+            />
           </div>
         </div>
       </section>

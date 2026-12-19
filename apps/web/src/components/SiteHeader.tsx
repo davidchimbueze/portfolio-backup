@@ -21,11 +21,12 @@ export function SiteHeader({
   const closeContact = useCallback(() => setContactOpen(false), []);
 
   const availability =
-    site.availabilityStatus === 'open'
+    site.availabilityNote?.trim() ||
+    (site.availabilityStatus === 'open'
       ? 'Open to roles'
       : site.availabilityStatus === 'limited'
         ? 'Limited availability'
-        : 'Unavailable';
+        : 'Unavailable');
 
   useEffect(() => {
     setMenuOpen(false);
