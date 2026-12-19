@@ -80,6 +80,15 @@ export const publicLayoutSchema = z.object({
       subtitle: z.string().max(300),
     })
     .optional(),
+  contactDialog: z
+    .object({
+      eyebrow: z.string().max(80),
+      heading: z.string().max(160),
+      subtitle: z.string().max(300),
+      elsewhereLabel: z.string().max(80),
+      bookCallLabel: z.string().max(80),
+    })
+    .optional(),
 });
 
 export const updateSiteSettingsSchema = z.object({

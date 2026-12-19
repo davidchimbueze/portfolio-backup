@@ -45,11 +45,20 @@ export interface PublicWritingPageConfig {
   subtitle: string;
 }
 
+export interface PublicContactDialogConfig {
+  eyebrow: string;
+  heading: string;
+  subtitle: string;
+  elsewhereLabel: string;
+  bookCallLabel: string;
+}
+
 export interface PublicLayoutConfig {
   sections: PublicSectionConfig[];
   header: PublicHeaderConfig;
   footer: PublicFooterConfig;
   writingPage?: PublicWritingPageConfig;
+  contactDialog?: PublicContactDialogConfig;
 }
 
 export const DEFAULT_PUBLIC_SECTIONS: PublicSectionConfig[] = [
@@ -67,6 +76,7 @@ export const DEFAULT_PUBLIC_SECTIONS: PublicSectionConfig[] = [
     id: 'about',
     enabled: true,
     eyebrow: 'About',
+    heading: '',
     showSkills: true,
   },
   {
@@ -123,6 +133,13 @@ export const DEFAULT_PUBLIC_LAYOUT: PublicLayoutConfig = {
     eyebrow: 'Writing',
     heading: 'Notes, in public.',
     subtitle: 'Longer-form thinking on forecasting, agent tooling and infrastructure.',
+  },
+  contactDialog: {
+    eyebrow: 'Contact',
+    heading: 'Let’s talk.',
+    subtitle: 'Tell me what you are building, or send a note about a role.',
+    elsewhereLabel: 'Elsewhere',
+    bookCallLabel: 'Book a call',
   },
 };
 
@@ -188,6 +205,20 @@ export function resolvePublicLayout(raw?: Partial<PublicLayoutConfig> | null): P
         raw?.writingPage?.heading?.trim() || DEFAULT_PUBLIC_LAYOUT.writingPage!.heading,
       subtitle:
         raw?.writingPage?.subtitle?.trim() || DEFAULT_PUBLIC_LAYOUT.writingPage!.subtitle,
+    },
+    contactDialog: {
+      eyebrow:
+        raw?.contactDialog?.eyebrow?.trim() || DEFAULT_PUBLIC_LAYOUT.contactDialog!.eyebrow,
+      heading:
+        raw?.contactDialog?.heading?.trim() || DEFAULT_PUBLIC_LAYOUT.contactDialog!.heading,
+      subtitle:
+        raw?.contactDialog?.subtitle?.trim() || DEFAULT_PUBLIC_LAYOUT.contactDialog!.subtitle,
+      elsewhereLabel:
+        raw?.contactDialog?.elsewhereLabel?.trim() ||
+        DEFAULT_PUBLIC_LAYOUT.contactDialog!.elsewhereLabel,
+      bookCallLabel:
+        raw?.contactDialog?.bookCallLabel?.trim() ||
+        DEFAULT_PUBLIC_LAYOUT.contactDialog!.bookCallLabel,
     },
   };
 }

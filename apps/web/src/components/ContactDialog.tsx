@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { SiteSettingsDTO } from '@portfolio/shared';
+import { resolvePublicLayout, type SiteSettingsDTO } from '@portfolio/shared';
 
 export function ContactDialog({
   site,
@@ -47,6 +47,8 @@ export function ContactDialog({
     }
   };
 
+  const dialogCopy = resolvePublicLayout(site.publicLayout).contactDialog!;
+
   const availability =
     site.availabilityStatus === 'open'
       ? 'Open to roles'
@@ -70,15 +72,17 @@ export function ContactDialog({
       <div className="max-h-[90dvh] overflow-y-auto p-6 sm:p-8 max-sm:max-h-none max-sm:min-h-full">
         <div className="flex items-start justify-between gap-5 border-b border-rule pb-5">
           <div>
-            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-accent">Contact</p>
+            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-accent">
+              {dialogCopy.eyebrow}
+            </p>
             <h2
               id="contact-dialog-title"
               className="mt-2 font-display text-[clamp(2rem,5vw,2.8rem)] leading-none text-ink"
             >
-              Let&rsquo;s talk.
+              {dialogCopy.heading}
             </h2>
             <p className="mt-3 max-w-[38ch] text-sm leading-relaxed text-secondary">
-              Tell me what you are building, or send a note about a role.
+              {dialogCopy.subtitle}
             </p>
           </div>
           <button
@@ -127,14 +131,16 @@ export function ContactDialog({
               rel="noopener noreferrer"
               className="inline-flex min-h-[38px] items-center rounded-[2px] bg-accent px-4 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-surface transition-colors hover:bg-accent-hover"
             >
-              Book a call <span aria-hidden="true" className="ml-1.5">↗</span>
+              {dialogCopy.bookCallLabel} <span aria-hidden="true" className="ml-1.5">↗</span>
             </a>
           </div>
         )}
 
         {site.contactLinks.length > 0 && (
           <div className="mt-7">
-            <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">Elsewhere</p>
+            <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-muted">
+              {dialogCopy.elsewhereLabel}
+            </p>
             <ul className="mt-2 divide-y divide-rule border-y border-rule">
               {site.contactLinks.map((link) => (
                 <li key={`${link.label}-${link.url}`}>
