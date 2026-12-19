@@ -40,7 +40,7 @@ export function readB2Config(env = process.env): B2Config | null {
   if (missingB2Keys(env).length > 0) return null;
   return {
     endpoint: value(env, 'B2_ENDPOINT').replace(/\/+$/, ''),
-    region: value(env, 'B2_REGION'),
+    region: value(env, 'B2_REGION').replace(/^s3\./i, ''),
     bucket: value(env, 'B2_BUCKET'),
     keyId: value(env, 'B2_KEY_ID'),
     appKey: value(env, 'B2_APP_KEY'),
