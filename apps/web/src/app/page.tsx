@@ -108,7 +108,7 @@ export default async function HomePage() {
                         <div className="mt-8 flex flex-wrap items-center gap-3">
                           <Link
                             href={section.primaryCtaHref || '#work'}
-                            className="inline-flex min-h-[46px] items-center rounded-[2px] bg-accent px-6 py-3 font-mono text-[11px] uppercase tracking-[0.12em] text-surface transition-colors hover:bg-accent-hover focus-visible:bg-accent-press"
+                            className="inline-flex min-h-[46px] items-center rounded-[2px] border border-accent bg-accent px-6 py-3 font-mono text-[11px] uppercase tracking-[0.12em] text-surface transition-colors hover:bg-accent-hover hover:text-[var(--color-accent-hover-text,#fffdf8)] focus-visible:bg-accent-press"
                           >
                             {section.primaryCtaLabel || 'View selected work'}
                           </Link>
@@ -208,8 +208,15 @@ export default async function HomePage() {
 
               case 'work': {
                 const num = nextNumber();
+                const workHeading = section.heading?.trim();
                 return (
-                  <section key="work" id="work" aria-labelledby="work-heading" className="border-b border-rule">
+                  <section
+                    key="work"
+                    id="work"
+                    aria-labelledby={workHeading ? 'work-heading' : undefined}
+                    aria-label={workHeading ? undefined : section.eyebrow || 'Selected work'}
+                    className="border-b border-rule"
+                  >
                     <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-10 lg:px-20 lg:py-20">
                       <div className="flex flex-wrap items-baseline justify-between gap-4">
                         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
@@ -222,14 +229,16 @@ export default async function HomePage() {
                           Full index ({projects.length}) →
                         </Link>
                       </div>
-                      <h2 id="work-heading" className="mt-6 font-display text-[clamp(2.4rem,4.4vw,3.4rem)] leading-none text-ink">
-                        {section.heading || 'Built to be used.'}
-                      </h2>
+                      {workHeading && (
+                        <h2 id="work-heading" className="mt-6 font-display text-[clamp(2.4rem,4.4vw,3.4rem)] leading-none text-ink">
+                          {workHeading}
+                        </h2>
+                      )}
 
                       {featured ? (
                         <>
                           <article
-                            className={`mt-12 grid gap-8 border-t border-rule pt-8 ${
+                            className={`mt-10 grid gap-8 ${
                               featured.coverMedia ? 'lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-10' : ''
                             }`}
                           >
@@ -427,7 +436,7 @@ export default async function HomePage() {
                       <div className="flex flex-col items-start gap-4 md:items-end">
                         <ContactTrigger
                           site={site}
-                          className="inline-flex min-h-[46px] items-center rounded-[2px] bg-accent px-6 py-3 font-mono text-[11px] uppercase tracking-[0.12em] text-surface transition-colors hover:bg-accent-hover"
+                          className="inline-flex min-h-[46px] items-center rounded-[2px] border border-accent bg-accent px-6 py-3 font-mono text-[11px] uppercase tracking-[0.12em] text-surface transition-colors hover:bg-accent-hover hover:text-[var(--color-accent-hover-text,#fffdf8)]"
                         >
                           {section.primaryCtaLabel || 'Start a conversation'} <span aria-hidden="true" className="ml-2">→</span>
                         </ContactTrigger>

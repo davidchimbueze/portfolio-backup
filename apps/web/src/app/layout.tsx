@@ -57,8 +57,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (/^#[0-9a-fA-F]{6}$/.test(manifest.site.themeAccent)) {
     accentVars['--color-accent'] = manifest.site.themeAccent;
   }
-  if (manifest.site.themeAccentHover && /^#[0-9a-fA-F]{6}$/.test(manifest.site.themeAccentHover)) {
+  if (
+    manifest.site.themeAccentHover &&
+    /^(transparent|#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?)$/.test(manifest.site.themeAccentHover)
+  ) {
     accentVars['--color-accent-hover'] = manifest.site.themeAccentHover;
+    if (manifest.site.themeAccentHover.toLowerCase() === 'transparent') {
+      accentVars['--color-accent-hover-text'] = '#12100e';
+    }
   }
   const accentStyle =
     Object.keys(accentVars).length > 0 ? (accentVars as React.CSSProperties) : undefined;
