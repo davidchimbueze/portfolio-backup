@@ -2,18 +2,23 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AdminProjectDTO } from '@portfolio/shared';
+import type { AdminProjectDTO, AdminSnapshotRowDTO } from '@portfolio/shared';
 import { apiProxyFetch } from '@/lib/api';
 import { projectCompleteness } from '@/lib/completeness';
 
 export default function AdminDashboardPage() {
   const [projects, setProjects] = useState<AdminProjectDTO[]>([]);
+  const [snapshots, setSnapshots] = useState<AdminSnapshotRowDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
-      const list = await apiProxyFetch<AdminProjectDTO[]>('admin/projects');
+      const [list, snapList] = await Promise.all([
+        apiProxyFetch<AdminProjectDTO[]>('admin/projects'),
+        apiProxyFetch<AdminSnapshotRowDTO[]>('admin/snapshots'),
+      ]);
       setProjects(list);
+      setSnapshots(snapList);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load overview');
@@ -32,13 +37,23 @@ export default function AdminDashboardPage() {
       .map((p) => ({ title: p.title, bytes: p.latestSnapshot?.sizeBytes ?? 0 }))
       .filter((p) => p.bytes > 0)
       .sort((a, b) => b.bytes - a.bytes);
-    const total = withSnap.reduce((a, b) => a + b.bytes, 0);
-    const snapshotCount = projects.reduce((a, p) => a + (p.snapshotCount ?? 0), 0);
+    const latestTotalBytes = withSnap.reduce((a, b) => a + b.bytes, 0);
+    const totalStoredBytes = snapshots.reduce((a, s) => a + (s.sizeBytes ?? 0), 0);
+    const snapshotCount = snapshots.length || projects.reduce((a, p) => a + (p.snapshotCount ?? 0), 0);
     const avgComplete = projects.length
       ? Math.round(projects.reduce((a, p) => a + projectCompleteness(p).score, 0) / projects.length)
       : 0;
-    return { published, healthy, failed, withSnap, total, snapshotCount, avgComplete };
-  }, [projects]);
+    return {
+      published,
+      healthy,
+      failed,
+      withSnap,
+      total: latestTotalBytes,
+      totalStoredBytes,
+      snapshotCount,
+      avgComplete,
+    };
+  }, [projects, snapshots]);
 
   return (
     <main id="main-content" className="mx-auto max-w-[1200px]">
@@ -79,19 +94,19 @@ export default function AdminDashboardPage() {
       <section aria-labelledby="volume-heading" className="mt-8 border border-console-line bg-console p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2 id="volume-heading" className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-console-dim">
-            Latest backup volume / by repository
+            Backup volume / stored &amp; latest by repository
           </h2>
           <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-emerald">
-            {stats.total > 0 && stats.withSnap[0] ? pct(stats.withSnap[0].bytes, stats.total) : 0}% in{' '}
+            {stats.total > 0 && stats.withSnap[0] ? pct(stats.withSnap[0].bytes, stats.total) : 0}% of latest in{' '}
             {stats.withSnap[0]?.title ?? '—'}
           </span>
         </div>
 
         <p className="mt-4 font-display text-[2.6rem] leading-none text-console-text">
-          {formatBytes(stats.total)}
+          {formatBytes(stats.totalStoredBytes)}
         </p>
         <p className="mt-1 font-mono text-[8.5px] uppercase tracking-[0.14em] text-console-dim">
-          Across {stats.withSnap.length} repositories with a stored bundle
+          Across {stats.snapshotCount} stored snapshots · {formatBytes(stats.total)} latest across {stats.withSnap.length} repositories
         </p>
 
         <div className="mt-6">

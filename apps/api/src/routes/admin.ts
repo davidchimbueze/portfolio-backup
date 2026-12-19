@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import {
   confirmMediaSchema,
   confirmSiteMediaSchema,
@@ -69,6 +70,13 @@ import { normalizeStoredImage } from '../lib/media-store.js';
 import { bundleFilename } from '../lib/snapshot-filename.js';
 import type { StorageClient } from '../lib/s3.js';
 import { requireOwnerSession } from '../middleware/auth.js';
+import {
+  buildCronForDayOfMonth,
+  executeOffsiteExport,
+  isExportRunning,
+  readOffsiteCredentials,
+  rescheduleExportScheduler,
+} from '../worker/export-scheduler.js';
 import type { SyncWorker } from '../worker/sync.js';
 
 function mapSnapshot(row: typeof backupSnapshots.$inferSelect): BackupSnapshotDTO {
@@ -1766,5 +1774,78 @@ export async function registerAdminRoutes(
       await publishAndRevalidate(db, storage, []);
     }
     return { ok: true };
+  });
+
+  // --- Secondary Offsite Backups (Backblaze B2) -------------------------------
+
+  app.get('/api/admin/backups/offsite', async () => {
+    const creds = readOffsiteCredentials();
+    const [settings] = await db
+      .select({
+        exportDayOfMonth: siteSettings.exportDayOfMonth,
+        lastExportAt: siteSettings.lastExportAt,
+        lastExportStatus: siteSettings.lastExportStatus,
+        lastExportFolder: siteSettings.lastExportFolder,
+        lastExportError: siteSettings.lastExportError,
+      })
+      .from(siteSettings)
+      .where(eq(siteSettings.id, 1));
+
+    const dayOfMonth = settings?.exportDayOfMonth ?? 1;
+    return {
+      configured: creds.configured,
+      scheduledEnabled: creds.scheduledEnabled,
+      missingKeys: creds.missingKeys,
+      bucket: creds.b2?.bucket ?? null,
+      dayOfMonth,
+      cronExpression: buildCronForDayOfMonth(dayOfMonth),
+      timezone: creds.timezone ?? 'UTC',
+      keepMonths: creds.keepMonths,
+      latestPerRepo: creds.latestPerRepo,
+      running: isExportRunning(),
+      lastExportAt: settings?.lastExportAt ? settings.lastExportAt.toISOString() : null,
+      lastExportStatus: settings?.lastExportStatus || null,
+      lastExportFolder: settings?.lastExportFolder || null,
+      lastExportError: settings?.lastExportError || null,
+    };
+  });
+
+  app.patch('/api/admin/backups/offsite', async (request, reply) => {
+    const parsed = z
+      .object({ dayOfMonth: z.number().int().min(1).max(28) })
+      .safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.flatten() });
+    }
+
+    const [updated] = await db
+      .insert(siteSettings)
+      .values({ id: 1, exportDayOfMonth: parsed.data.dayOfMonth, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: siteSettings.id,
+        set: { exportDayOfMonth: parsed.data.dayOfMonth, updatedAt: new Date() },
+      })
+      .returning();
+
+    rescheduleExportScheduler(db, storage, updated!.exportDayOfMonth);
+
+    return {
+      dayOfMonth: updated!.exportDayOfMonth,
+      cronExpression: buildCronForDayOfMonth(updated!.exportDayOfMonth),
+    };
+  });
+
+  app.post('/api/admin/backups/offsite/run', async (_request, reply) => {
+    const creds = readOffsiteCredentials();
+    if (!creds.configured) {
+      return reply.code(400).send({
+        error: `Offsite backup is not configured. Missing: ${creds.missingKeys.join(', ')}`,
+      });
+    }
+    if (isExportRunning()) {
+      return reply.code(409).send({ error: 'An offsite backup is already in progress.' });
+    }
+    const result = await executeOffsiteExport(db, storage, process.env, { manual: true });
+    return result;
   });
 }

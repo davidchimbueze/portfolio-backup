@@ -8,6 +8,23 @@ import { apiProxyFetch } from '@/lib/api';
 
 type Row = AdminSnapshotRowDTO;
 
+interface OffsiteStatus {
+  configured: boolean;
+  scheduledEnabled: boolean;
+  missingKeys: string[];
+  bucket: string | null;
+  dayOfMonth: number;
+  cronExpression: string;
+  timezone: string;
+  keepMonths: number;
+  latestPerRepo: number;
+  running: boolean;
+  lastExportAt: string | null;
+  lastExportStatus: string | null;
+  lastExportFolder: string | null;
+  lastExportError: string | null;
+}
+
 const PAGE_SIZE = 15;
 
 export default function SnapshotsPage() {
@@ -29,12 +46,24 @@ export default function SnapshotsPage() {
     bytesReclaimed: number;
   } | null>(null);
   const [pruneMessage, setPruneMessage] = useState<string | null>(null);
+  const [offsite, setOffsite] = useState<OffsiteStatus | null>(null);
+  const [exportDay, setExportDay] = useState(1);
+  const [offsiteBusy, setOffsiteBusy] = useState(false);
+  const [offsiteSaving, setOffsiteSaving] = useState(false);
+  const [offsiteMessage, setOffsiteMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await apiProxyFetch<Row[]>('admin/snapshots');
+      const [list, offsiteData] = await Promise.all([
+        apiProxyFetch<Row[]>('admin/snapshots'),
+        apiProxyFetch<OffsiteStatus>('admin/backups/offsite').catch(() => null),
+      ]);
       setRows(list);
+      if (offsiteData) {
+        setOffsite(offsiteData);
+        setExportDay(offsiteData.dayOfMonth);
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load snapshots');
@@ -132,6 +161,49 @@ export default function SnapshotsPage() {
     }
   };
 
+  const handleSaveOffsiteSchedule = async () => {
+    setOffsiteSaving(true);
+    setError(null);
+    setOffsiteMessage(null);
+    try {
+      const res = await apiProxyFetch<{ dayOfMonth: number; cronExpression: string }>(
+        'admin/backups/offsite',
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ dayOfMonth: exportDay }),
+        }
+      );
+      setOffsiteMessage(`Monthly secondary backup scheduled for day ${res.dayOfMonth} (${res.cronExpression}).`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update schedule');
+    } finally {
+      setOffsiteSaving(false);
+    }
+  };
+
+  const handleRunOffsiteNow = async () => {
+    setOffsiteBusy(true);
+    setError(null);
+    setOffsiteMessage(null);
+    try {
+      const res = await apiProxyFetch<{
+        ok: boolean;
+        folderName: string;
+        exportedCount: number;
+        uploadedCount: number;
+      }>('admin/backups/offsite/run', { method: 'POST' });
+      setOffsiteMessage(
+        `Secondary backup uploaded to ${res.folderName} (${res.exportedCount} repo(s), ${res.uploadedCount} file(s)).`
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Secondary backup failed');
+    } finally {
+      setOffsiteBusy(false);
+    }
+  };
+
   return (
     <main id="main-content" className="mx-auto max-w-[1200px]">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -173,6 +245,76 @@ export default function SnapshotsPage() {
         <p className="mt-5 border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[10px] text-emerald">
           {pruneMessage}
         </p>
+      )}
+      {offsiteMessage && (
+        <p className="mt-5 border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[10px] text-emerald">
+          {offsiteMessage}
+        </p>
+      )}
+
+      {/* Secondary Offsite Backup (Backblaze B2) */}
+      {offsite && (
+        <section aria-labelledby="offsite-heading" className="mt-6 border border-console-line bg-console p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 id="offsite-heading" className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-emerald">
+                Secondary offsite backup (Backblaze B2)
+              </h2>
+              <p className="mt-1.5 text-xs text-console-muted">
+                {offsite.configured
+                  ? `Encrypted with age · Bucket: ${offsite.bucket} · Retention: ${offsite.keepMonths} months`
+                  : `Not configured. Missing env vars: ${offsite.missingKeys.join(', ')}`}
+              </p>
+              {offsite.lastExportAt && (
+                <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.12em] text-console-dim">
+                  Last run: {relativeTime(offsite.lastExportAt)} · Status: {offsite.lastExportStatus || 'unknown'}
+                  {offsite.lastExportFolder ? ` · Folder: ${offsite.lastExportFolder}` : ''}
+                </p>
+              )}
+              {offsite.lastExportError && (
+                <p className="mt-1 font-mono text-[9px] text-danger">
+                  Last error: {offsite.lastExportError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-end gap-2">
+              <div>
+                <label htmlFor="exportDay" className="block font-mono text-[9px] uppercase tracking-[0.12em] text-console-dim">
+                  Monthly day (03:00 {offsite.timezone})
+                </label>
+                <select
+                  id="exportDay"
+                  value={exportDay}
+                  onChange={(e) => setExportDay(Number(e.target.value))}
+                  className="mt-1 min-h-[36px] rounded border border-console-line bg-console-input px-2.5 py-1.5 font-mono text-xs text-console-text"
+                >
+                  {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+                    <option key={d} value={d}>
+                      Day {d} of month
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                disabled={offsiteSaving || exportDay === offsite.dayOfMonth}
+                onClick={() => void handleSaveOffsiteSchedule()}
+                className="min-h-[36px] rounded border border-console-line bg-console-elevated px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-console-text hover:border-emerald/50 hover:text-emerald disabled:opacity-40"
+              >
+                {offsiteSaving ? 'Saving…' : 'Save date'}
+              </button>
+              <button
+                type="button"
+                disabled={!offsite.configured || offsiteBusy || offsite.running}
+                onClick={() => void handleRunOffsiteNow()}
+                className="min-h-[36px] rounded bg-emerald px-3.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-console-bg hover:bg-emerald/90 disabled:opacity-40"
+              >
+                {offsiteBusy || offsite.running ? 'Backing up…' : 'Backup to B2 now'}
+              </button>
+            </div>
+          </div>
+        </section>
       )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">

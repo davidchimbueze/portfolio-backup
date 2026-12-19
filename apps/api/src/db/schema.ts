@@ -64,6 +64,11 @@ export const siteSettings = pgTable(
     resumeObjectKey: text('resume_object_key').notNull().default(''),
     ogImageObjectKey: text('og_image_object_key').notNull().default(''),
     publicLayout: jsonb('public_layout').$type<PublicLayoutConfig | null>(),
+    exportDayOfMonth: integer('export_day_of_month').notNull().default(1),
+    lastExportAt: timestamp('last_export_at', { withTimezone: true }),
+    lastExportStatus: text('last_export_status').notNull().default(''),
+    lastExportFolder: text('last_export_folder').notNull().default(''),
+    lastExportError: text('last_export_error').notNull().default(''),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
