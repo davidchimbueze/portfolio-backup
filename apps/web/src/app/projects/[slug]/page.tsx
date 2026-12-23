@@ -58,7 +58,10 @@ export default async function ProjectDetailPage({
 
   const project = manifest.projects[idx]!;
   const galleryMedia = project.media.filter((asset) => asset.id !== project.coverMedia?.id);
-  const nextProject = manifest.projects[(idx + 1) % manifest.projects.length] ?? null;
+  const totalProjects = manifest.projects.length;
+  const nextProject = totalProjects > 1 ? (manifest.projects[(idx + 1) % totalProjects] ?? null) : null;
+  const prevProject =
+    totalProjects >= 3 ? (manifest.projects[(idx - 1 + totalProjects) % totalProjects] ?? null) : null;
   const totalLangBytes = project.repoFacts
     ? Object.values(project.repoFacts.languages).reduce((a, b) => a + b, 0)
     : 0;
@@ -439,23 +442,60 @@ export default async function ProjectDetailPage({
             </section>
           </div>
 
-          {nextProject && nextProject.id !== project.id && (
-            <Link
-              href={`/projects/${nextProject.slug}`}
-              className="group block bg-ink text-paper transition-colors hover:bg-[#1c1915]"
-            >
-              <div className="mx-auto flex max-w-[1280px] flex-wrap items-end justify-between gap-6 px-5 py-12 sm:px-10 lg:px-20">
-                <div>
-                  <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/50">Next case study</p>
-                  <p className="mt-3 font-display text-[clamp(2rem,4.2vw,3rem)] leading-none">
-                    {nextProject.title}
-                  </p>
-                </div>
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent-soft transition-transform group-hover:translate-x-1">
-                  Read case study ↗
-                </span>
+          {(prevProject || nextProject) && (
+            <nav aria-label="Case study navigation" className="bg-ink text-paper">
+              <div
+                className={`mx-auto grid max-w-[1280px] ${
+                  prevProject && nextProject ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                {prevProject && (
+                  <Link
+                    href={`/projects/${prevProject.slug}`}
+                    className={`group block px-5 py-12 transition-colors hover:bg-[#1c1915] sm:px-10 lg:px-20 ${
+                      nextProject ? 'border-b border-paper/15 md:border-b-0 md:border-r' : ''
+                    }`}
+                  >
+                    <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/50">
+                      <span className="inline-block transition-transform group-hover:-translate-x-1">←</span>{' '}
+                      Previous case study
+                    </p>
+                    <p className="mt-3 font-display text-[clamp(2rem,4.2vw,3rem)] leading-none">
+                      {prevProject.title}
+                    </p>
+                    <span className="mt-4 inline-block font-mono text-[10px] uppercase tracking-[0.16em] text-accent-soft transition-transform group-hover:-translate-x-1">
+                      ← Read case study
+                    </span>
+                  </Link>
+                )}
+
+                {nextProject && (
+                  <Link
+                    href={`/projects/${nextProject.slug}`}
+                    className={`group block px-5 py-12 transition-colors hover:bg-[#1c1915] sm:px-10 lg:px-20 ${
+                      prevProject ? 'md:text-right' : 'flex flex-wrap items-end justify-between gap-6'
+                    }`}
+                  >
+                    <div>
+                      <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/50">
+                        Next case study{' '}
+                        <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
+                      </p>
+                      <p className="mt-3 font-display text-[clamp(2rem,4.2vw,3rem)] leading-none">
+                        {nextProject.title}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-block font-mono text-[10px] uppercase tracking-[0.16em] text-accent-soft transition-transform group-hover:translate-x-1 ${
+                        prevProject ? 'mt-4' : ''
+                      }`}
+                    >
+                      Read case study ↗
+                    </span>
+                  </Link>
+                )}
               </div>
-            </Link>
+            </nav>
           )}
         </article>
       </main>
